@@ -462,7 +462,7 @@ function assertSchemaVersionSupported(database: SqliteDatabase): void {
   if (stored <= CURRENT_SCHEMA_VERSION) return;
 
   throw new UserFacingError(
-    `This database file was saved by a newer version of NutriDex (schema ${stored}; ` +
+    `This database file was saved by a newer version of NutriPlan (schema ${stored}; ` +
       `this build understands schema ${CURRENT_SCHEMA_VERSION}). Open it with the newer ` +
       `app, or use a backup. Nothing in the file was changed.`,
   );

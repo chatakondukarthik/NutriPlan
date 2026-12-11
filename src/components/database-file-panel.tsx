@@ -46,7 +46,7 @@ export function DatabaseFilePanel() {
     <section className="rounded-2xl border border-line bg-surface p-5 shadow-card">
       <h2 className="font-display text-sm font-semibold tracking-tight text-ink">Database file</h2>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        Everything NutriDex knows lives in one SQLite file. It is the backup: copy it to another
+        Everything NutriPlan knows lives in one SQLite file. It is the backup: copy it to another
         disk, keep it with your other documents, and open it again on any device that runs this
         app. There is no server copy and no account to recover it from. The browser also keeps a
         working copy so a reload can restore unsaved edits; clearing site data removes it.

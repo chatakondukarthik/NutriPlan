@@ -269,7 +269,7 @@ export function IngredientReview({
         choice is only a suggestion — nothing is stored until you confirm.
       </p>
       <p className="mt-1 text-[9px] leading-snug text-muted" data-testid="usda-preview-budget">
-        No USDA lookup has been made. Search in the workbench is opt-in — NutriDex will only contact
+        No USDA lookup has been made. Search in the workbench is opt-in — NutriPlan will only contact
         FoodData Central when you ask.
       </p>
 

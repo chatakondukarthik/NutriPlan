@@ -65,7 +65,7 @@ describe("opening a database file", () => {
     const client = await loadClient(dbPath);
 
     expect(() => client.db.prepare("SELECT 1 AS x").get()).toThrow(
-      /newer version of NutriDex \(schema 2; this build understands schema 1\)/i,
+      /newer version of NutriPlan \(schema 2; this build understands schema 1\)/i,
     );
     expect(hashFile(dbPath)).toBe(before);
     expect(client.databaseIsOpen()).toBe(false);
