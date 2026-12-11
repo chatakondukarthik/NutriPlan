@@ -1,3 +1,7 @@
+# Minor and patch updates are routine: one grouped PR each week.
+# Major updates arrive separately and are merged deliberately, not automatically.
+# Runtime-coupled pins (Node, @types/node) move together; see
+# docs/reference/DEPENDENCIES.md.
 version: 2
 
 updates:

@@ -23,15 +23,15 @@ those hashes are kept as provenance and do not resolve here.
 ## Quick start
 
 ```bash
-npm install
+npm ci
 npm run dev      # http://127.0.0.1:3000
 npm test         # unit and integration tests
 npm run build    # static export to out/
 npm run preview  # serve out/ with Cloudflare-style headers on :4176
 ```
 
-No database service, no Docker, no accounts and no build-time secrets. Node 24
-or newer is required.
+No database service, no Docker, no accounts and no build-time secrets. Node 26
+is required (pinned by `.node-version`).
 
 On first visit the app shows a file gate. Choose **Create and download** to make
 a new `.sqlite` file, or **Open file** to read an existing one. The browser

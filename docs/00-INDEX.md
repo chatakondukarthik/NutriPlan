@@ -53,6 +53,7 @@ means writing a new record that supersedes it.
 | [`reference/PROVENANCE.md`](reference/PROVENANCE.md) | Which nutrient value to trust, provenance classes and the AI-fill policy |
 | [`reference/USER_SCHEMA.md`](reference/USER_SCHEMA.md) | How identity is separated from content, and why profiles are not a boundary |
 | [`reference/STACK.md`](reference/STACK.md) | What runs this, and why? |
+| [`reference/DEPENDENCIES.md`](reference/DEPENDENCIES.md) | Which versions move together, and when are updates routine or deliberate? |
 | [`reference/TESTING.md`](reference/TESTING.md) | What is tested, how, and what is still manual? |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | How is the static site hosted, and how does the one-file backup work? |
 

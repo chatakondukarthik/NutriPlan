@@ -15,7 +15,7 @@ That changes the deployment shape completely from the old Node server:
 
 ## 1. Build and preview
 
-Requirements: Node.js 24 or newer.
+Requirements: Node.js 26 (pinned by `.node-version`).
 
 ```bash
 npm ci
@@ -54,8 +54,13 @@ Create a Pages project from the GitHub repository:
 | Build command | `npm run build` |
 | Build output directory | `out` |
 | Root directory | repository root |
-| Node version | 24 (pinned by `.node-version`; Cloudflare's default is older) |
+| Node version | 26 (pinned by `.node-version`; Cloudflare's default is older) |
 | Environment variables | none required |
+
+The build runs `scripts/check-node-version.mjs` first. It refuses to build when
+the running Node, `.node-version`, `engines.node` or `@types/node` disagree, so
+Cloudflare cannot deploy on an unexpected runtime. See
+[`reference/DEPENDENCIES.md`](reference/DEPENDENCIES.md).
 
 Push to the production branch and Cloudflare rebuilds. Pull requests get preview
 deployments with the same static files. No D1, KV, R2, Durable Objects or Worker
