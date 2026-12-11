@@ -12,6 +12,12 @@ SQLite file that you open from disk and save yourself. See
 [`docs/build/PLAN.md`](docs/build/PLAN.md) for the build plan. The design system
 is the Thali Ledger — [`docs/design/THALI-LEDGER.md`](docs/design/THALI-LEDGER.md).
 
+## A note on history
+
+This repository starts from the verified public release tree. Some historical
+documents cite commit hashes from the earlier private development history;
+those hashes are kept as provenance and do not resolve here.
+
 ---
 
 ## Quick start
