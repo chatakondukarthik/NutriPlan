@@ -1287,7 +1287,9 @@ install behaviours: an OS-aware adaptive icon and a way to download it as a web 
   sharp; `pwa-512` doubles as the maskable icon inside the safe zone).
 - **Standalone surface** — `manifest.json` (name, short name, start_url `/`, `display:
   standalone`, theme `#1C1510`), plus `appleWebApp` capable + black-translucent status bar,
-  OS-split `theme-color`, `/offline.html` fallback shell, no user data precached.
+  OS-split `theme-color`, `/offline/` fallback shell (moved from `/offline.html` because
+  Cloudflare Pages 308-redirects `.html`, and a cached redirected response cannot back an
+  offline navigation), no user data precached.
 - **Service worker** (`public/sw.js`) — navigations are network-first (delegation, never
   staleness), static hashed assets + the shell are cache-first, `activate` purges older
   versions. Registered from `ServiceWorkerRegistrar`; the bundler must never hold a fetch

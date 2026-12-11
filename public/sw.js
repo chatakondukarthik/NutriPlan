@@ -2,12 +2,16 @@
  * NutriPlan — tiny production service worker.
  *
  * Goals: installability + graceful offline. Not a stale-cache trap.
- *   - navigations: network-first, falling back to the cached page, then /offline.html
+ *   - navigations: network-first, falling back to the cached page, then /offline/
  *   - static build assets (/_next/static), icons, manifest: cache-first (they are hashed)
  * Registration happens from the client shell (see ServiceWorkerRegistrar).
+ *
+ * The fallback is a directory, not /offline.html: Cloudflare Pages answers
+ * `.html` paths with a 308 redirect, and a cached redirected response cannot
+ * back an offline navigation (the navigation fails with net::ERR_FAILED).
  */
-const VERSION = "nutriplan-v4";
-const SHELL = ["/offline.html", "/icon.svg", "/favicon-32x32.png", "/manifest.json"];
+const VERSION = "nutriplan-v5";
+const SHELL = ["/offline/", "/icon.svg", "/favicon-32x32.png", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -59,14 +63,14 @@ self.addEventListener("fetch", (event) => {
           return response;
         } catch {
           const cached = await caches.match(request);
-          return cached || (await caches.match("/offline.html"));
+          return cached || (await caches.match("/offline/"));
         }
       })(),
     );
     return;
   }
 
-  if (/^\/(_next\/static|icon|favicon|pwa-|apple-touch-icon|manifest\.json|offline\.html)/.test(url.pathname)) {
+  if (/^\/(_next\/static|icon|favicon|pwa-|apple-touch-icon|manifest\.json|offline\/)/.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

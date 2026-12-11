@@ -91,6 +91,26 @@ test("the gate renders before any database is open", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^settings$/i })).toHaveCount(0);
 });
 
+test("shows the offline shell for a page that was never cached", async ({ page, context }) => {
+  await openApp(page);
+
+  // The worker registers after the first paint. Let it activate, then reload
+  // so the document is controlled before the network is taken away.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+  await context.setOffline(true);
+  try {
+    // `/settings/` was never visited, so this must fall back to the shell.
+    await page.goto("/settings/").catch(() => undefined);
+    await expect(page.getByRole("heading", { name: /the kitchen is dark/i })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("creates a file, reads it back into the app, and reopens it", async ({ page }) => {
   await openApp(page);
   const file = await createFile(page);
