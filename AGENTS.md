@@ -16,12 +16,28 @@ tests, durable docs, licenses and deployment config only.
 - Personal notes, session context, local databases, keys, screenshots and
   machine-specific configuration belong in `local/`, which is gitignored.
   Never force-add an ignored path.
-- `.agents/`, `skills-lock.json`, `spike/`, `graphify-out/` and `.impeccable/`
-  are local tooling or generated artefacts. They are intentionally untracked.
+- Agent tool state (`.agents/`, `.claude/`, `.codex/`, `.cursor/`, `.gemini/`,
+  `.opencode/`, `.aider*`, `.continue/`, `.windsurf/`), `skills-lock.json`,
+  `spike/`, `graphify-out/` and `.impeccable/` are local tooling or generated
+  artefacts. They are intentionally untracked.
 - Do not write real API keys, personal data or absolute home paths into source,
   tests, fixtures, docs or commit messages. Test fixtures use fake values.
 - If a private file is already tracked, move it to `local/` and run
   `git rm --cached <path>`; do not delete the only copy.
+
+## Session context
+
+- Session notes, handoffs, transcripts, prompts and scratchpads belong under
+  `local/sessions/` (or another `local/` subdirectory). `local/` is gitignored;
+  never force-add it.
+- Use `local/sessions/YYYY-MM-DD-topic.md`. At the end, promote only durable
+  decisions, specs or research into `docs/` and link them from
+  `docs/00-INDEX.md`. The full policy and template are in
+  `docs/reference/AI-SESSIONS.md`.
+- Before every commit run `npm run check:public` (or install the hook with
+  `git config core.hooksPath .githooks`). It rejects tracked local paths,
+  secrets, machine-local emails, absolute home paths, database files and
+  oversized artefacts.
 
 ## Graphify
 
@@ -42,6 +58,7 @@ Before committing, run:
 ```bash
 git status --short
 git diff --check
+npm run check:public
 npm run typecheck
 npm test
 npm run build

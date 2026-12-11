@@ -13,6 +13,7 @@ coverage
 *.db-journal
 *.db-wal
 *.db-shm
+*.db3
 *.sqlite
 *.sqlite-*
 *.sqlite3
@@ -22,6 +23,7 @@ coverage
 .env
 .env.*
 !.env.example
+.envrc
 
 # Key material and secret dumps, wherever they land
 secrets.json
@@ -35,12 +37,51 @@ id_rsa*
 .DS_Store
 .vscode
 .idea
+*.code-workspace
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
 
 # Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.log
+
+# Screenshots, recordings, archives and documents are local unless they are
+# deliberately shipped as app assets. The negations keep public/ assets
+# trackable; the public-tree check rejects the same files anywhere else.
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
+*.heif
+*.bmp
+*.tiff
+*.tif
+*.ico
+*.mp4
+*.mov
+*.webm
+*.avi
+*.mkv
+*.pdf
+*.zip
+*.tar
+*.tgz
+*.gz
+*.7z
+*.rar
+!public/**/*.png
+!public/**/*.jpg
+!public/**/*.jpeg
+!public/**/*.gif
+!public/**/*.webp
+!public/**/*.ico
 
 # Next
 next-env.d.ts
@@ -56,17 +97,29 @@ docs/session/
 docs/personal/
 docs/bugs/
 *.local.md
+*.session.md
+*.transcript.md
+*.handoff.md
+*.scratch.md
 
-# Machine-local agent tooling and skills — never commit
+# Machine-local agent tooling, transcripts and skills — never commit
 .agents/
 skills-lock.json
+.aider*
+.claude/
 .codex/
+.codeium/
+.continue/
 .cursor/
 .gemini/
 .github/hooks/
 .impeccable/
-.claude/
+.kiro/
 .opencode/
+.openhands/
+.roo/
+.tabnine/
+.windsurf/
 
 # Throwaway prototypes kept locally, not shipped
 /spike/

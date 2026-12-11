@@ -36,16 +36,19 @@ forever, including old commits. Treat the public tree as the product.
 
 **Keep local**
 
-- Session context, handoff notes, scratchpads and personal review transcripts
+- AI session notes, prompts, transcripts, handoffs, scratchpads and personal
+  review transcripts
 - Personal `.sqlite` files, exports, screenshots and AI call logs
 - API keys, `.env` files and any real credentials
-- Machine-specific editor, agent and design-tool configuration
+- Machine-specific editor, agent, AI-tool and design-tool configuration
 - Throwaway prototypes and generated graphs
 
 The repository provides a `local/` directory for this. It is gitignored. Other
 ignored patterns include `docs/SESSION-*.md`, `docs/session/`, `docs/personal/`,
-`docs/bugs/`, `*.local.md`, `.agents/`, `skills-lock.json`, `spike/`,
-`graphify-out/` and `.impeccable/`.
+`docs/bugs/`, `*.local.md`, `.agents/`, `skills-lock.json`, `.aider*`,
+`.claude/`, `.codex/`, `.continue/`, `.cursor/`, `.gemini/`, `.opencode/`,
+`.windsurf/`, `spike/`, `graphify-out/` and `.impeccable/`. See `.gitignore`
+for the full list.
 
 ### If a private file is already tracked
 
@@ -65,6 +68,32 @@ override an ignore rule unless you are certain the file is safe to publish.
 If a secret was committed, rotate it first. Removing it from the current tree
 does not remove it from history; that needs a deliberate history rewrite and a
 force-push, co-ordinated with anyone who has a clone.
+
+### AI session context
+
+Keep session notes, prompts, transcripts and handoffs in `local/sessions/` (or
+another subdirectory of `local/`). The layout, note template and promotion
+workflow are in [`docs/reference/AI-SESSIONS.md`](docs/reference/AI-SESSIONS.md).
+Do not put raw session text in `docs/`; promote only the durable decision,
+specification or research finding and link it from `docs/00-INDEX.md`.
+
+The repository has a guard for exactly this:
+
+```bash
+npm run check:public          # tracked tree and commit metadata
+npm run check:public:staged   # staged files and the configured identity
+```
+
+Enable the pre-commit hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook runs the staged check before every commit; CI runs the full check on
+every push and pull request. It rejects tracked local paths, secret shapes,
+machine-local emails, absolute home paths, private LAN examples, database files
+and oversized artefacts.
 
 ## Graphify workflow
 
@@ -103,6 +132,7 @@ Run the layered checks from cheapest to most expensive:
 ```bash
 git status --short
 git diff --check
+npm run check:public
 npm run typecheck
 npm test
 npm run build
@@ -110,6 +140,8 @@ npm run test:e2e
 npm audit
 ```
 
+`npm run check:public` catches local-only or secret-looking paths before they
+are committed. The pre-commit hook runs the staged variant automatically.
 `npm run test:e2e` needs `out/`, so run `npm run build` first. The suite covers
 Chromium and WebKit; Firefox is opt-in with `PLAYWRIGHT_FIREFOX=1` on machines
 where its bundled build launches.

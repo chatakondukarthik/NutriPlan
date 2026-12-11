@@ -5,6 +5,7 @@
 ## Verification
 
 - [ ] `git diff --check`
+- [ ] `npm run check:public`
 - [ ] `npm run typecheck`
 - [ ] `npm test`
 - [ ] `npm run build`
@@ -13,7 +14,8 @@
 
 ## Public-repository hygiene
 
-- [ ] No personal notes, session context, databases, keys or `.env` files
+- [ ] No personal notes, AI session context, databases, keys or `.env` files
+- [ ] Session context, if any, lives in `local/` and is not staged
 - [ ] No generated artefacts (`out/`, `.next/`, `graphify-out/`, Playwright)
 - [ ] No real home paths or personal data in tests, fixtures or docs
 - [ ] `graphify update .` run locally; graph is not committed

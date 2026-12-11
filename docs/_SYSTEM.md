@@ -113,6 +113,9 @@ context, handoffs, scratchpads, personal data, agent transcripts, screenshots
 with personal information — do not.
 
 - Keep them in `local/`, which is gitignored.
+- The full layout, session template and promotion workflow are in
+  [`reference/AI-SESSIONS.md`](reference/AI-SESSIONS.md). The local-tree rule
+  is enforced by `npm run check:public` and the pre-commit hook.
 - `docs/SESSION-*.md`, `docs/session/`, `docs/personal/`, `docs/bugs/` and
   `*.local.md` are also ignored for older checkouts. Move an existing tracked
   note to `local/` and run `git rm --cached <path>`; do not delete the only

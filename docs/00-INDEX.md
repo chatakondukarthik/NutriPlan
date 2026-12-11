@@ -14,6 +14,7 @@ it explains why there are four kinds of document and when to write each.
 | Document | Question it answers |
 |---|---|
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | How do I set up, verify, and keep the public repo clean? |
+| [`reference/AI-SESSIONS.md`](reference/AI-SESSIONS.md) | Where do AI session notes live, and how do they become durable docs? |
 | [`security/GITHUB-SETTINGS.md`](security/GITHUB-SETTINGS.md) | Which owner-only GitHub security settings should be enabled? |
 
 ---

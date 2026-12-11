@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
+    "check:public": "node scripts/check-public-tree.mjs",
+    "check:public:staged": "node scripts/check-public-tree.mjs --staged",
     "preview": "node scripts/serve-static.mjs"
   },
   "dependencies": {
