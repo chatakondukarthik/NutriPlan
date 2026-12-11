@@ -7,7 +7,7 @@ graph, and running the checks before a change lands.
 
 ## Prerequisites
 
-- Node.js 24 (pinned by `.node-version`)
+- Node.js 26 (pinned by `.node-version`)
 - npm
 - Optional: `graphify` for the local code graph
 - Optional: Playwright browsers for end-to-end tests
@@ -21,6 +21,11 @@ npm run build
 npm run preview    # serve out/ with Cloudflare-style headers on :4176
 npm run test:e2e   # build first; Playwright serves out/
 ```
+
+Node, `engines.node` and `@types/node` are kept on the same major. If you
+change any of them, run `npm run check:node`; `npm run build` runs the same
+guard automatically. The policy is in
+[`docs/reference/DEPENDENCIES.md`](docs/reference/DEPENDENCIES.md).
 
 ## Public tree vs local-only material
 
@@ -189,7 +194,7 @@ The pull-request template repeats the hygiene and verification checklist.
 
 The app is a static export. Cloudflare Pages serves `out/`; there is no Node
 server, database volume or server-side user data. The build settings are in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Node is pinned to 24 with
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Node is pinned to 26 with
 `.node-version`; do not rely on the host's default.
 
 ## License

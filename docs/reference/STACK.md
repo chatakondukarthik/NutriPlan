@@ -9,7 +9,7 @@
 
 | Layer | Choice | Why |
 |---|---|---|
-| Build/runtime | Node.js 24 (pinned by `.node-version`) | Required to build and to run tests/tooling; Cloudflare's default is older |
+| Build/runtime | Node.js 26 (pinned by `.node-version`) | Required to build and to run tests/tooling; a pre-build guard keeps Node, `engines.node` and `@types/node` on the same major |
 | Framework | Next.js 16 App Router, `output: "export"` | One static artefact; no server to operate |
 | UI | React 19 + Tailwind 4 | Small hand-built design system, no component library |
 | Motion | `motion` | Declarative, respects `prefers-reduced-motion` |

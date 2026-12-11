@@ -4,16 +4,18 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": "^26.0.0"
   },
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
+    "prebuild": "node scripts/check-node-version.mjs",
     "start": "node scripts/serve-static.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
+    "check:node": "node scripts/check-node-version.mjs",
     "check:public": "node scripts/check-public-tree.mjs",
     "check:public:staged": "node scripts/check-public-tree.mjs --staged",
     "preview": "node scripts/serve-static.mjs"
