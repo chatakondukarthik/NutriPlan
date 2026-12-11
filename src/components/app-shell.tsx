@@ -141,7 +141,7 @@ function StartScreen({ file }: { file: FileState }) {
           </span>
           <div>
             <p className="font-display text-lg font-semibold leading-none tracking-tight">
-              NutriDex
+              NutriPlan
             </p>
             <p className="mt-1 text-[11px] uppercase tracking-[0.16em] text-ink/40">
               Local kitchen ledger
@@ -153,7 +153,7 @@ function StartScreen({ file }: { file: FileState }) {
           Your food diary is a file you own.
         </h1>
         <p className="gate-rise gate-delay-2 mt-4 max-w-xl text-sm leading-relaxed text-ink/60">
-          NutriDex has no account and no server copy. Every entry, recipe and plan is stored in one
+          NutriPlan has no account and no server copy. Every entry, recipe and plan is stored in one
           SQLite file on this device. Open the file you keep, or start a new one.
         </p>
 
@@ -186,7 +186,7 @@ function StartScreen({ file }: { file: FileState }) {
               )}
               <Choice
                 title={file.rememberedFile ? "Open another file" : "Open your file"}
-                body="Choose an existing NutriDex .sqlite file. The browser reads it into memory and never uploads it."
+                body="Choose an existing NutriPlan .sqlite file. The browser reads it into memory and never uploads it."
                 action="Open file"
                 busy={file.busy}
                 onClick={() => void openDatabaseFile()}

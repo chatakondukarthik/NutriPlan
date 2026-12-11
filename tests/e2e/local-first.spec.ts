@@ -19,7 +19,7 @@ let dir: string;
 let consoleErrors: string[];
 
 test.beforeEach(async ({ page }) => {
-  dir = mkdtempSync(path.join(tmpdir(), "nutridex-e2e-"));
+  dir = mkdtempSync(path.join(tmpdir(), "nutriplan-e2e-"));
   consoleErrors = [];
   page.on("console", (message) => {
     if (message.type() !== "error") return;
@@ -287,7 +287,7 @@ test("refuses a file saved by a newer schema and keeps the gate honest", async (
   await page.goto("/");
   await chooseFile(page, future);
 
-  const message = page.getByRole("alert").filter({ hasText: /newer version of NutriDex/i });
+  const message = page.getByRole("alert").filter({ hasText: /newer version of NutriPlan/i });
   await expect(message).toContainText(/nothing in the file was changed/i);
   await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
 });

@@ -107,6 +107,10 @@ const SQLITE_TYPES = [
 
 const CHANNEL_NAME = "nutriplan-file-tabs";
 const PROBE_WAIT_MS = 250;
+/**
+ * Legacy IndexedDB name. Renaming it would orphan the file handles and
+ * recovery copies saved by earlier builds.
+ */
 const HANDLE_DB = "nutridex-file";
 const HANDLE_DB_VERSION = 2;
 const HANDLE_STORE = "handles";
@@ -219,7 +223,7 @@ function openIdb(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open IndexedDB."));
     request.onblocked = () =>
-      reject(new Error("Close the other NutriDex tabs so this browser can finish setting up."));
+      reject(new Error("Close the other NutriPlan tabs so this browser can finish setting up."));
   });
 }
 
@@ -458,7 +462,7 @@ function downloadBytes(bytes: Uint8Array, filename: string): void {
 
 function filenameForToday(): string {
   const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000);
-  return `nutridex-${local.toISOString().slice(0, 10)}.sqlite`;
+  return `nutriplan-${local.toISOString().slice(0, 10)}.sqlite`;
 }
 
 /** The universal open path for browsers without a file-handle picker. */
@@ -607,6 +611,8 @@ function joinTabs(fileKey: string, label: string): Promise<TabCoordinator> {
 async function withFileLock<T>(fileKey: string, operation: () => Promise<T>): Promise<T> {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
   if (!locks?.request) return operation();
+  // Legacy lock name: a tab from an older build may still hold this file, and
+  // both versions must contend for the same lock rather than write at once.
   return locks.request(`nutridex-file:${fileKey}`, { mode: "exclusive" }, operation);
 }
 
@@ -826,7 +832,7 @@ export async function initializeFileState(): Promise<void> {
     }
   } catch (error) {
     const message = errorMessage(error);
-    const newerSchema = /newer version of NutriDex/i.test(message);
+    const newerSchema = /newer version of NutriPlan/i.test(message);
     // A working copy that cannot be booted would trap every reload. Drop it
     // and let the person open the real file. A copy from a newer app version
     // is kept: upgrading may make it readable again.
@@ -840,7 +846,7 @@ export async function initializeFileState(): Promise<void> {
         recovery && !usingRecovery && !newerSchema ? recoveryInfo(recovery) : null,
       error: usingRecovery
         ? newerSchema
-          ? "The browser's working copy was saved by a newer version of NutriDex. Open your file or use the newer app."
+          ? "The browser's working copy was saved by a newer version of NutriPlan. Open your file or use the newer app."
           : "The browser's working copy could not be opened. Open your file to continue."
         : message,
     });
@@ -1049,7 +1055,7 @@ export async function recoverBrowserCopy(): Promise<void> {
     rememberAutoOpen(true);
   } catch (error) {
     const message = errorMessage(error);
-    const newerSchema = /newer version of NutriDex/i.test(message);
+    const newerSchema = /newer version of NutriPlan/i.test(message);
     if (!newerSchema) await deleteRecovery();
     emit({
       busy: false,
@@ -1057,7 +1063,7 @@ export async function recoverBrowserCopy(): Promise<void> {
       status: databaseIsOpen() ? "open" : "closed",
       recovery: newerSchema ? recoveryInfo(record) : null,
       error: newerSchema
-        ? "This working copy was saved by a newer version of NutriDex. Open your file or use the newer app."
+        ? "This working copy was saved by a newer version of NutriPlan. Open your file or use the newer app."
         : "The browser's working copy could not be opened. Open your file to continue.",
     });
   }

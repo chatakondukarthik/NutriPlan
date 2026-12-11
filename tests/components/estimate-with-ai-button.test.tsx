@@ -105,7 +105,7 @@ describe("EstimateWithAiButton", () => {
             groupId: "g-food",
             title: "Food estimate",
             purpose: "food-estimate",
-            why: "You asked NutriDex to fill missing nutrients.",
+            why: "You asked NutriPlan to fill missing nutrients.",
             startedAt: "2026-11-28T10:00:00.000Z",
             attempts: 1,
             failedAttempts: 0,

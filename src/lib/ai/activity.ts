@@ -128,7 +128,7 @@ export type ActivityResult = ActivityDashboard | ActivityUnavailable;
 const PURPOSE_COPY: Record<string, { title: string; why: string }> = {
   "recipe-plan": {
     title: "Recipe plan (text)",
-    why: "You asked NutriDex to turn a description into a recipe diagram. Nothing is saved until you confirm.",
+    why: "You asked NutriPlan to turn a description into a recipe diagram. Nothing is saved until you confirm.",
   },
   "recipe-plan-vision": {
     title: "Recipe plan (photo)",
@@ -164,7 +164,7 @@ const PURPOSE_COPY: Record<string, { title: string; why: string }> = {
   },
   "manual-review-search": {
     title: "Manual USDA search",
-    why: "You typed a search in the ingredient workbench. NutriDex did not search automatically.",
+    why: "You typed a search in the ingredient workbench. NutriPlan did not search automatically.",
   },
   "manual-review-import": {
     title: "Manual USDA import",
@@ -208,7 +208,7 @@ function usdaPurpose(value: unknown): UsdaCallPurpose {
 }
 
 function copyFor(purpose: string): { title: string; why: string } {
-  return PURPOSE_COPY[purpose] ?? { title: purpose, why: "This call was made by NutriDex on your behalf." };
+  return PURPOSE_COPY[purpose] ?? { title: purpose, why: "This call was made by NutriPlan on your behalf." };
 }
 
 function asString(value: unknown): string {
