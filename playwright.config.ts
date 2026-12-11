@@ -1,0 +1,55 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * End-to-end tests run against the production static export.
+ *
+ * Build first (`npm run build`) so `out/` exists; the suite serves it with
+ * the same headers and MIME types Cloudflare Pages uses. The file-lifecycle
+ * tests hide the File System Access API so Chromium takes the same
+ * download/file-input path Safari and Firefox use, and WebKit/Firefox run
+ * that path natively.
+ */
+const projects = [
+  {
+    name: "chromium",
+    use: { ...devices["Desktop Chrome"] },
+  },
+  {
+    name: "webkit",
+    use: { ...devices["Desktop Safari"] },
+  },
+];
+
+// Firefox's bundled build can fail to launch on some macOS versions because the
+// OS denies its sandbox (`Could not find profile folder`). Keep it opt-in so
+// the default suite is green; set PLAYWRIGHT_FIREFOX=1 on a machine where the
+// browser launches.
+if (process.env.PLAYWRIGHT_FIREFOX === "1") {
+  projects.push({
+    name: "firefox",
+    use: { ...devices["Desktop Firefox"] },
+  });
+}
+
+export default defineConfig({
+  testDir: "tests/e2e",
+  timeout: 30_000,
+  expect: { timeout: 8_000 },
+  fullyParallel: false,
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? "github" : "list",
+  use: {
+    baseURL: "http://127.0.0.1:4176",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+  projects,
+  webServer: {
+    command: "node scripts/serve-static.mjs --port=4176",
+    url: "http://127.0.0.1:4176/",
+    reuseExistingServer: !process.env.CI,
+    timeout: 15_000,
+  },
+});

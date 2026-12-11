@@ -1,0 +1,77 @@
+# Dependencies and build output
+node_modules
+.next
+out
+/build
+dist
+coverage
+.turbo
+.vercel
+
+# Local database and SQLite sidecars — never commit
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-*
+*.sqlite3
+/data/
+
+# Env — every variant except the tracked placeholder template
+.env
+.env.*
+!.env.example
+
+# Key material and secret dumps, wherever they land
+secrets.json
+*.key
+*.pem
+id_rsa*
+*.p12
+*.pfx
+
+# OS / editor
+.DS_Store
+.vscode
+.idea
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Next
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Graphify artefacts (generated, local)
+graphify-out/
+
+# Local-only working notes, session context and personal docs — never publish
+/local/
+docs/SESSION-*.md
+docs/session/
+docs/personal/
+docs/bugs/
+*.local.md
+
+# Machine-local agent tooling and skills — never commit
+.agents/
+skills-lock.json
+.codex/
+.cursor/
+.gemini/
+.github/hooks/
+.impeccable/
+.claude/
+.opencode/
+
+# Throwaway prototypes kept locally, not shipped
+/spike/
+
+# Playwright artefacts
+/test-results/
+/playwright-report/
+/blob-report/

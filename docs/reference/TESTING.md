@@ -1,0 +1,125 @@
+# NutriPlan — Testing
+
+**Type:** Reference (updated with the code it describes)
+**Last verified:** 2026-12-11 — 111 files, 1,123 Vitest tests passing,
+`tsc --noEmit` clean, static export green, 18 Playwright tests passing in
+Chromium and WebKit.
+
+This is the map of how NutriPlan is tested: what runs automatically, what is
+still manual, and which risk each layer covers. A passing test means the
+behaviour is asserted, not that a person audited it.
+
+---
+
+## Running it
+
+```bash
+npm test             # Vitest: unit + component
+npm run typecheck    # tsc --noEmit; Vitest does not type-check
+npm run build        # static export to out/
+npm run test:e2e     # Playwright against out/; build first
+```
+
+The Playwright suite needs a built `out/`. It starts `scripts/serve-static.mjs`
+on `:4176`, which serves the export with the Cloudflare headers and MIME types.
+
+GitHub Actions runs the same layers in `.github/workflows/ci.yml`: typecheck,
+Vitest and the static build, then Playwright on Chromium and WebKit. CodeQL
+runs separately with `security-extended` queries. The owner-only settings
+checklist is in [`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
+
+---
+
+## Vitest projects
+
+| Project | Environment | Include | What it proves |
+|---|---|---|---|
+| `unit` | node | `tests/**/*.test.ts` | Engine, repositories, migrations, browser-safe helpers |
+| `component` | jsdom | `tests/components/**/*.test.tsx` | Interaction, keyboard, ARIA, form state |
+
+Repository tests use a real SQLite file through `node:sqlite`. The browser uses
+`sql.js`; both sit behind the same synchronous adapter in
+`src/lib/db/sqlite.ts`, so the SQL and transaction behaviour are shared.
+
+Keep DOM tests in `component` and SQLite tests in `unit`. A few `unit` files opt
+into jsdom only to test browser globals (storage, motion sound) without
+rendering a component; do not add more exceptions casually.
+
+---
+
+## What the unit and component layers cover
+
+| Area | Representative files | What is asserted |
+|---|---|---|
+| Nutrition engine | `tests/nutrition*.test.ts` | Omitted is `unknown`, never `0`; scaling; coverage; energy sanity; units and portions |
+| Recipes | `tests/recipes*.test.ts` | Drafts, blocks, output weight, immutable versions, snapshots, conversion |
+| Plan | `tests/plan*.test.ts`, `tests/targets.test.ts` | Calendar, rollups, pinned versions, day/week assessment, thresholds |
+| Profile and targets | `tests/profile*.test.ts`, `tests/targets.test.ts` | Mifflin/Katch–McArdle, pace, rails, overrides, persistence |
+| Schema and migrations | `tests/schema-version.test.ts`, `tests/db-recovery.test.ts`, `tests/household-migration.test.ts` | Newer schema refused without touching the file; pre-marker and empty-marker files migrate; unknown additive tables tolerated; interrupted `entries` rebuild recovers; ambiguous roster refused; duplicate migration idempotent |
+| File lifecycle | `tests/file-boot.test.ts`, `tests/e2e/local-first.spec.ts`, `tests/hash.test.ts` | Boot decision table; create/open/save/reopen; disabled Save actions; dirty-reload recovery; hash comparison; download fallback; stale schema; corrupt file; stable cache keys |
+| Storage migration | `tests/person-server.test.ts`, `tests/ai-secrets.test.ts`, `tests/usda-receipt.test.ts` | Person and keys live in `localStorage`; stale/forged values fall back; keys bound to `provider@host` |
+| Security | `tests/security*.test.ts`, `tests/bundle-boundary.test.ts` | URL checks, no `node:` or literal `process.env` in client-reachable modules, no server-only imports in the bundle |
+| AI boundaries | `tests/ai-*.test.ts`, `tests/usda*.test.ts` | Retry/fallback, daily cap, prompt delimiters, USDA errors name the user's key and Settings path, no `DEMO_KEY` |
+| Activity ledger | `tests/activity-retention.test.ts` | Cap/TTL pruning, durable daily budget, reading spend does not write a counter row |
+| Components | `tests/components/**` | Search, forms, dialogs, keyboard, error states, accessibility contract |
+
+---
+
+## Playwright (production export)
+
+`tests/e2e/local-first.spec.ts` runs Chromium and WebKit against `out/`. Each
+browser hides `showSaveFilePicker`/`showOpenFilePicker`, so the test exercises
+the same file-input/download path Safari, Firefox and mobile use.
+
+| Case | What it proves |
+|---|---|
+| Gate renders first | No DB-backed page runs before a file is open; deep links are gated; a download-mode browser shows no misleading Save button |
+| Create, navigate, reopen | A created file downloads, client navigation keeps it open, a hard link returns to the gate, and the same file reopens |
+| Download a copy | The settings copy is a real SQLite file with `integrity_check = ok` and schema 1 |
+| Read every page | Opening the diary, plan, recipes, foods, profile, about, glossary and settings does not dirty the file |
+| Save stays disabled | Save a copy is disabled on a clean file, enables after a change, and disables after the copy is downloaded |
+| Reload restores edits | A dirty reload comes back as a `browser copy` with the new row, and saving it writes a real SQLite file |
+| Write, save, reopen | Adding a person marks the file unsaved; Save a copy contains the new row; reopening the copy shows it |
+| Newer schema | A schema-2 file is refused with a clear message and the gate stays usable |
+| Corrupt file | A non-SQLite file reports an error instead of opening an empty database |
+
+The suite fails on uncaught JavaScript errors. WebKit reports an aborted
+Next.js prefetch as an “access control checks” error during a hard navigation;
+that one browser navigation race is filtered, with the reason in the test.
+
+Firefox is opt-in because its bundled build can fail to launch on some macOS
+versions (OS sandbox denial):
+
+```bash
+npx playwright install firefox
+PLAYWRIGHT_FIREFOX=1 npm run test:e2e
+```
+
+---
+
+## Manual and known gaps
+
+| Gap | Why it is manual | Mitigation |
+|---|---|---|
+| File System Access picker | Native picker cannot be driven by an automated browser | The download/file-input path is automated; the handle path is code-reviewed and shared with the same save/hash logic |
+| Physical iOS / Android | No device lab in this repository | WebKit and Chromium mobile emulation cover layout; a real-device smoke test is still needed before release |
+| Safari desktop picker | Native picker; automated WebKit uses the input fallback | Same as above |
+| Edge | Chromium engine is covered by the Chromium project | A smoke test on the installed browser before release |
+| Firefox | Local launch failure on some macOS versions | Run with `PLAYWRIGHT_FIREFOX=1` where it launches; the input fallback is engine-neutral |
+| Live AI/USDA calls | Require real keys and spend | Unit tests mock providers; the Settings copy names the user's key; no live call runs in the suite |
+| Large databases | `sql.js` holds the file in memory | Not a supported multi-gigabyte store; no performance promise beyond a personal diary |
+| Malicious file / hostile CSV | A hand-edited SQLite file can contain anything | Schema check, input validation, size/row caps, no code execution from data |
+
+---
+
+## Conventions
+
+- A test name states the behaviour and the consequence, not the implementation.
+- Use a temporary directory and a real SQLite file for repository tests; never
+  touch `data/` or the developer's database.
+- Prefer a user-visible assertion in component tests (`getByRole`, `getByLabel`)
+  over a class name or DOM shape.
+- When adding a schema change, add one test for an older file and one for a
+  newer file. A newer file must be refused before any write.
+- When changing the file lifecycle or app shell, bump `VERSION` in
+  `public/sw.js` and re-run the production e2e suite.
