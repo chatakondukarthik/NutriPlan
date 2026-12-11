@@ -32,6 +32,16 @@ locally.
 Do not use `python -m http.server` for verification: it serves `.wasm` with the
 wrong MIME type and the database engine fails to start.
 
+To verify a deployed site with the same suite, point Playwright at it. The local
+web server is skipped when the override is set:
+
+```bash
+PLAYWRIGHT_BASE_URL=https://your-site.pages.dev npx playwright test
+```
+
+That checks the gate, file create/open, save and recovery, schema refusal,
+corrupt-file handling and the offline shell against the real host and headers.
+
 ---
 
 ## 2. Cloudflare Pages
