@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -155,7 +155,10 @@ test("downloads a portable copy on demand", async ({ page }) => {
   raw.close();
 });
 
-test("keeps the USDA key in browser storage, not the database file", async ({ page }) => {
+test("keeps AI and USDA keys in browser storage, not the database file", async ({ page }) => {
+  const usdaKey = "e2e-usda-key-not-in-sqlite";
+  const aiKey = "e2e-ai-key-not-in-sqlite";
+
   await openApp(page);
   await createFile(page);
   await page.getByLabel("Settings").click();
@@ -163,27 +166,50 @@ test("keeps the USDA key in browser storage, not the database file", async ({ pa
 
   const keyField = page.getByLabel("USDA FoodData Central key");
   await expect(page.getByText(/No USDA key saved/)).toBeVisible();
-  await keyField.fill("e2e-usda-key");
+  await keyField.fill(usdaKey);
   await page.getByRole("button", { name: "Save key" }).click();
   await expect(page.getByText(/Key saved in this browser/)).toBeVisible();
   // The secret is not read back into the field after it is stored.
   await expect(keyField).toHaveValue("");
 
+  const aiPanel = page.locator("section", {
+    has: page.getByRole("heading", { name: "AI access" }),
+  });
+  const enabled = aiPanel.getByRole("checkbox", { name: /Enable AI features/ });
+  if (!(await enabled.isChecked())) await enabled.check();
+  const aiKeyField = aiPanel.getByLabel("API key", { exact: true });
+  await aiKeyField.fill(aiKey);
+  await aiPanel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(aiPanel.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(aiKeyField).toHaveValue("");
+
   const copyEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Back up a copy" }).click();
-  const copyPath = path.join(dir, "key-not-in-file.sqlite");
+  const copyPath = path.join(dir, "keys-not-in-file.sqlite");
   await (await copyEvent).saveAs(copyPath);
 
+  // Scan the bytes, not just one setting name: a key written into any table
+  // or column would contain the plain string in the exported file.
+  const bytes = readFileSync(copyPath);
+  expect(bytes.includes(usdaKey)).toBe(false);
+  expect(bytes.includes(aiKey)).toBe(false);
   const raw = new DatabaseSync(copyPath);
   expect(
     raw.prepare("SELECT COUNT(*) AS n FROM app_settings WHERE key LIKE '%usda%'").get(),
   ).toEqual({ n: 0 });
   raw.close();
 
-  // Browser state survives a reload; the database file never carried the key.
+  // Browser state survives a reload; the database file never carried the keys.
   await page.reload();
   await reopenFile(page, copyPath);
   await expect(page.getByText(/Key saved in this browser/)).toBeVisible();
+  const reopenedAiPanel = page.locator("section", {
+    has: page.getByRole("heading", { name: "AI access" }),
+  });
+  await expect(reopenedAiPanel.getByLabel("API key", { exact: true })).toHaveAttribute(
+    "placeholder",
+    /configured/,
+  );
 });
 
 test("reading every page does not mark the file dirty", async ({ page }) => {

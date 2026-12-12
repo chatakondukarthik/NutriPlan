@@ -1,8 +1,8 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-11 — 111 files, 1,123 Vitest tests passing,
-`tsc --noEmit` clean, static export green, 18 Playwright tests passing in
+**Last verified:** 2026-12-12 — 114 files, 1,138 Vitest tests passing,
+`tsc --noEmit` clean, static export green, 22 Playwright tests passing in
 Chromium and WebKit.
 
 This is the map of how NutriPlan is tested: what runs automatically, what is
@@ -57,7 +57,7 @@ rendering a component; do not add more exceptions casually.
 | Profile and targets | `tests/profile*.test.ts`, `tests/targets.test.ts` | Mifflin/Katch–McArdle, pace, rails, overrides, persistence |
 | Schema and migrations | `tests/schema-version.test.ts`, `tests/db-recovery.test.ts`, `tests/household-migration.test.ts` | Newer schema refused without touching the file; pre-marker and empty-marker files migrate; unknown additive tables tolerated; interrupted `entries` rebuild recovers; ambiguous roster refused; duplicate migration idempotent |
 | File lifecycle | `tests/file-boot.test.ts`, `tests/e2e/local-first.spec.ts`, `tests/hash.test.ts` | Boot decision table; create/open/save/reopen; disabled Save actions; dirty-reload recovery; hash comparison; download fallback; stale schema; corrupt file; stable cache keys |
-| Storage migration | `tests/person-server.test.ts`, `tests/ai-secrets.test.ts`, `tests/usda-receipt.test.ts`, `tests/components/data-sources.test.tsx` | Person and keys live in `localStorage`; stale/forged values fall back; keys bound to `provider@host`; the USDA key is saved, replaced and removed without entering the database |
+| Storage migration | `tests/person-server.test.ts`, `tests/ai-secrets.test.ts`, `tests/usda-receipt.test.ts`, `tests/components/data-sources.test.tsx` | Person and keys live in `localStorage`; stale/forged values fall back; keys bound to `provider@host`; USDA keys are saved, replaced and removed without entering the database |
 | Security | `tests/security*.test.ts`, `tests/bundle-boundary.test.ts` | URL checks, no `node:` or literal `process.env` in client-reachable modules, no server-only imports in the bundle |
 | AI boundaries | `tests/ai-*.test.ts`, `tests/usda*.test.ts` | Retry/fallback, daily cap, prompt delimiters, activity refresh, USDA errors name the user's key and Settings path, no `DEMO_KEY` |
 | Activity ledger | `tests/activity-retention.test.ts`, `tests/components/activity-panel.test.tsx` | Cap/TTL pruning, durable daily budget, reading spend does not write a counter row, filter empty states |
@@ -76,7 +76,7 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Gate renders first | No DB-backed page runs before a file is open; deep links are gated; a download-mode browser shows no misleading Save button |
 | Create, navigate, reopen | A created file downloads, client navigation keeps it open, a hard link returns to the gate, and the same file reopens |
 | Download a copy | The settings copy is a real SQLite file with `integrity_check = ok` and schema 1 |
-| USDA key storage | The key is saved in `localStorage`, absent from the exported database, and still reported as saved after reopening the file |
+| Browser key storage | AI and USDA keys are saved in `localStorage`, absent from the exported database bytes, and still reported as saved after reopening the file |
 | Read every page | Opening the diary, plan, recipes, foods, profile, about, glossary and settings does not dirty the file |
 | Save stays disabled | Save a copy is disabled on a clean file, enables after a change, and disables after the copy is downloaded |
 | Reload restores edits | A dirty reload comes back as a `browser copy` with the new row, and saving it writes a real SQLite file |
@@ -107,7 +107,7 @@ PLAYWRIGHT_FIREFOX=1 npm run test:e2e
 | Safari desktop picker | Native picker; automated WebKit uses the input fallback | Same as above |
 | Edge | Chromium engine is covered by the Chromium project | A smoke test on the installed browser before release |
 | Firefox | Local launch failure on some macOS versions | Run with `PLAYWRIGHT_FIREFOX=1` where it launches; the input fallback is engine-neutral |
-| Live AI/USDA calls | Require real keys and spend | Unit tests mock providers; the Settings copy names the user's key; no live call runs in the suite |
+| Live AI/USDA calls | Require real keys and spend | Unit tests mock providers; the Settings copy names the user's key; no live call runs in the suite. A manual USDA check on 2026-12-12 exercised a valid key (12 candidates, one logged network call) and an invalid key (the Data sources message), then scanned both exported databases for the secrets. |
 | Large databases | `sql.js` holds the file in memory | Not a supported multi-gigabyte store; no performance promise beyond a personal diary |
 | Malicious file / hostile CSV | A hand-edited SQLite file can contain anything | Schema check, input validation, size/row caps, no code execution from data |
 

@@ -137,6 +137,15 @@ describe("searchUsdaAction", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("https://api.nal.usda.gov/fdc/v1/foods/search");
   });
 
+  it("sends the stored browser key with the search request", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ foods: [] }));
+    const { searchUsdaAction } = await import("@/app/actions");
+
+    await searchUsdaAction("almonds");
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.searchParams.get("api_key")).toBe("test-key");
+  });
+
   it("passes dataType and sort to the API query", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({ foods: [] }));
     const { searchUsdaAction } = await import("@/app/actions");
@@ -229,6 +238,18 @@ const DETAIL_RESPONSE = {
 };
 
 describe("USDA detail cache", () => {
+  it("sends the stored browser key with the detail request", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse(DETAIL_RESPONSE));
+    const { getUsdaFood } = await import("@/lib/food-sources/usda");
+
+    await getUsdaFood(2438053);
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.pathname).toBe("/fdc/v1/food/2438053");
+    expect(url.searchParams.get("api_key")).toBe("test-key");
+  });
+
   it("serves a second read of the same record from the cache, not USDA", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
