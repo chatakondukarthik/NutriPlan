@@ -1,5 +1,6 @@
 import { randomUUID } from "@/lib/random";
 import { pruneActivityLogs } from "@/lib/activity-retention";
+import { notifyDataChanged } from "@/lib/client-store";
 import { db } from "@/lib/db/client";
 import { readAiConfig, defaultAiConfig } from "./config";
 import { getKey, hasKey } from "./secrets";
@@ -244,6 +245,14 @@ function finalizeCall(
     );
   } catch {
     /* logging must never break a call */
+  }
+  // The ledger is part of what Settings renders. Notify after the row reaches
+  // its final state so a connection test or model listing appears without
+  // leaving and returning to the page. Logging still cannot break a call.
+  try {
+    notifyDataChanged();
+  } catch {
+    /* a UI refresh is not a reason to fail a model call */
   }
 }
 

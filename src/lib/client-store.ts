@@ -16,7 +16,9 @@ const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 
 function ensureChannel(): BroadcastChannel | null {
-  if (typeof BroadcastChannel === "undefined") return null;
+  // Cross-tab refresh is a browser concern. Node (tests, build scripts) has
+  // BroadcastChannel too, and opening one there would keep the process alive.
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return null;
   if (!channel) {
     channel = new BroadcastChannel("nutriplan-data");
     channel.onmessage = (event: MessageEvent) => {

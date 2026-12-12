@@ -155,6 +155,37 @@ test("downloads a portable copy on demand", async ({ page }) => {
   raw.close();
 });
 
+test("keeps the USDA key in browser storage, not the database file", async ({ page }) => {
+  await openApp(page);
+  await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+  const keyField = page.getByLabel("USDA FoodData Central key");
+  await expect(page.getByText(/No USDA key saved/)).toBeVisible();
+  await keyField.fill("e2e-usda-key");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await expect(page.getByText(/Key saved in this browser/)).toBeVisible();
+  // The secret is not read back into the field after it is stored.
+  await expect(keyField).toHaveValue("");
+
+  const copyEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Back up a copy" }).click();
+  const copyPath = path.join(dir, "key-not-in-file.sqlite");
+  await (await copyEvent).saveAs(copyPath);
+
+  const raw = new DatabaseSync(copyPath);
+  expect(
+    raw.prepare("SELECT COUNT(*) AS n FROM app_settings WHERE key LIKE '%usda%'").get(),
+  ).toEqual({ n: 0 });
+  raw.close();
+
+  // Browser state survives a reload; the database file never carried the key.
+  await page.reload();
+  await reopenFile(page, copyPath);
+  await expect(page.getByText(/Key saved in this browser/)).toBeVisible();
+});
+
 test("reading every page does not mark the file dirty", async ({ page }) => {
   await openApp(page);
   await createFile(page);

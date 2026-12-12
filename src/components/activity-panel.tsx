@@ -258,10 +258,12 @@ export function ActivityPanel({
           {activity.groups.length === 0
             ? "No external calls are in the retained log. New calls appear here; older rows may be pruned by the local retention setting."
             : filter === "ai"
-              ? "No AI calls are in the retained log. New AI calls appear here; older rows may have been pruned by the local retention setting."
+              ? "No AI calls are in the retained log. A row is written only when an attempt is made, so add or check a key in Settings → AI access. Older rows may have been pruned by the local retention setting."
               : filter === "usda"
-                ? "No USDA lookups are in the retained log."
-                : "Nothing matches this filter."}
+                ? "No USDA lookups are in the retained log. Live search needs your own free USDA key in Settings → Data sources."
+                : filter === "failed"
+                  ? "No failed calls are in the retained log."
+                  : "No call in the retained log reached a provider network. Cache hits appear under Everything or USDA."}
         </p>
       ) : scrollable ? (
         <div
