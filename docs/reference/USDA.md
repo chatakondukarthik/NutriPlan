@@ -167,15 +167,16 @@ caller.
 - Endpoint: `https://api.nal.usda.gov/fdc/v1/foods/search` (search) and
   `https://api.nal.usda.gov/fdc/v1/food/{fdcId}` (detail). The app caps
   response size (5 MB) and times out at 10 s.
-- No key: **DEMO_KEY** — usable, shared, ~30 requests/hour per IP.
-- Real key: free from <https://fdc.nal.usda.gov/api-key-signup.html>, set
-  `NUTRIPLAN_USDA_KEY`. No default ships with the app (the user's key is
-  theirs, not the repo's).
+- Key: free from <https://fdc.nal.usda.gov/api-key-signup.html>, entered in
+  **Settings → Data sources**. It is stored in this browser's `localStorage`
+  (`nutriplan.usdaKey`), never in the SQLite file. There is no shared or
+  **DEMO_KEY** fallback: a lookup without a key fails with a message pointing
+  to Data sources.
 - The app also rate-limits inbound search/import calls (`rate-limit.ts`).
 
 **Failure is visible, never silent.** Any USDA HTTP error (`UsdaHttpError`)
 is mapped to a specific message shown in the panel: 429 → "rate limit —
-wait or set NUTRIPLAN_USDA_KEY"; 401/403 → "refused the request — check
+wait or use a different USDA key"; 401/403 → "refused the request — check
 the key"; 5xx → "USDA is having trouble"; anything else → "could not
 complete". A search that finds nothing returns `ok: true` with an empty
 list, which the editor renders as "No USDA matches for …". The two are

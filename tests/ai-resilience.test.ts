@@ -16,6 +16,11 @@ import type { AiConfig, ModelResponse } from "@/lib/ai/types";
 
 const adapters: Record<string, { complete: ReturnType<typeof vi.fn> }> = {};
 let config: AiConfig;
+const notifyDataChanged = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/client-store", () => ({
+  notifyDataChanged,
+}));
 
 vi.mock("@/lib/ai/config", () => ({
   readAiConfig: () => config,
@@ -39,6 +44,7 @@ let dir: string;
 let complete: typeof import("@/lib/ai/client")["complete"];
 let primaryFor: typeof import("@/lib/ai/client")["primaryFor"];
 let fallbackFor: typeof import("@/lib/ai/client")["fallbackFor"];
+let withAiBudget: typeof import("@/lib/ai/client")["withAiBudget"];
 let db: typeof import("@/lib/db/client")["db"];
 
 const request = {
@@ -63,7 +69,7 @@ beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "nutriplan-ai-resilience-"));
   vi.stubEnv("NUTRIPLAN_DB_PATH", path.join(dir, "test.sqlite"));
   vi.stubEnv("NUTRIPLAN_DATA_DIR", dir);
-  ({ complete, primaryFor, fallbackFor } = await import("@/lib/ai/client"));
+  ({ complete, primaryFor, fallbackFor, withAiBudget } = await import("@/lib/ai/client"));
   ({ db } = await import("@/lib/db/client"));
 });
 
@@ -74,6 +80,7 @@ afterAll(() => {
 
 beforeEach(() => {
   db?.exec("DELETE FROM ai_calls; DELETE FROM ai_daily_usage");
+  notifyDataChanged.mockClear();
 });
 
 afterEach(() => {
@@ -284,5 +291,24 @@ describe("durable call context", () => {
     expect(rows.map((row) => row.attempt)).toEqual([0, 1]);
     expect(rows.every((row) => row.request_group_id === "group-vision-1")).toBe(true);
     expect(rows.map((row) => row.status)).toEqual(["failed", "ok"]);
+  });
+});
+
+describe("activity refresh", () => {
+  it("announces a finished model call", async () => {
+    config = { provider: "gemini", model: "primary", dailyCallCap: 10 };
+    adapters.gemini = { complete: vi.fn().mockResolvedValue(reply("ok")) };
+
+    await complete(request);
+
+    expect(notifyDataChanged).toHaveBeenCalled();
+  });
+
+  it("announces a Settings connection probe", async () => {
+    config = { provider: "gemini", model: "primary", dailyCallCap: 10 };
+
+    await expect(withAiBudget("text", async () => "ok")).resolves.toBe("ok");
+
+    expect(notifyDataChanged).toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import { InstallAppCard } from "@/components/install-app-card";
 import { AiSettingsPanel } from "@/components/ai-settings";
 import { AiInstructionsPanel } from "@/components/ai-instructions-panel";
 import { ActivityPanel } from "@/components/activity-panel";
+import { DataSourcesPanel } from "@/components/data-sources";
 import { DatabaseFilePanel } from "@/components/database-file-panel";
 import { DataDeletionPanel } from "@/components/data-deletion";
 import { PeopleSettingsPanel } from "@/components/people-settings";
@@ -111,13 +112,16 @@ export default function SettingsPage() {
         <AiSettingsPanel status={data.status} config={data.config} />
       </Rise>
       <Rise delay={0.22} className="mt-6">
+        <DataSourcesPanel />
+      </Rise>
+      <Rise delay={0.24} className="mt-6">
         <ActivityPanel
           activity={data.activity}
           scrollable
           retentionEnabled={data.retentionEnabled}
         />
       </Rise>
-      <Rise delay={0.25} className="mt-6">
+      <Rise delay={0.27} className="mt-6">
         <AiInstructionsPanel initial={data.masterPrompt} />
       </Rise>
       <Rise delay={0.3} className="mt-6">

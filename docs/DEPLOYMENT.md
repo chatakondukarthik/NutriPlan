@@ -165,8 +165,9 @@ that races the write is outside the app's control.
 
 ## 5. Keys and external calls
 
-AI and USDA keys are entered in Settings and stored in this browser's
-`localStorage`, not in the SQLite file and not on the host:
+AI and USDA keys are entered in Settings (**AI access** and **Data sources**)
+and stored in this browser's `localStorage`, not in the SQLite file and not on
+the host:
 
 | Key | Storage |
 |---|---|
