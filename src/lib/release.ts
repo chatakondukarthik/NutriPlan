@@ -26,6 +26,18 @@ export interface ReleaseNote {
 /** Newest first. The first entry is what the release dialog shows. */
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-13",
+    title: "Name it your way",
+    summary:
+      "Recipe ingredients can carry the name your kitchen uses, and new quantities start from household measures.",
+    changes: [
+      "Click an ingredient in a recipe to rename it, see the food it is linked to, and change that food without rebuilding the line.",
+      "Paneer, tomato and onion start in grams; eggs count as pieces — \"1 egg\", \"2 eggs\".",
+      "Your pinned default and the amount you used last still come first, and portion weights stay editable in Foods.",
+    ],
+  },
+  {
     version: "0.2.0",
     date: "2026-12-12",
     title: "Your keys, your ledger",
