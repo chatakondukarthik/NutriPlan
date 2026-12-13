@@ -81,6 +81,13 @@ Household portions (`1 katori`, `1 medium`, `1 tbsp`) are per-food data, not a
 global table. Indian measures are the highest-leverage data we own, because no
 external dataset provides them.
 
+When a food is added without an explicit quantity, `defaultAmountFor`
+suggests one in household order: a pinned default, then the amount last used,
+then a household measure (paneer, tomato and onion are weighed in grams; eggs
+are counted by the piece), then the food's first portion, its serving size,
+name/category rules, and finally 100 g. A suggestion is only a starting point —
+the amount and unit stay editable.
+
 ---
 
 ## 4. Scaling and summation

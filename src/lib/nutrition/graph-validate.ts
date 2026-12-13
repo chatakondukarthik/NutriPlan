@@ -35,6 +35,8 @@ const MAX_OUTPUTS = 8;
 const MAX_NAME = 200;
 const MAX_NOTE = 2_000;
 const MAX_OPERATION = 60;
+/** A recipe's own name for an ingredient, e.g. "Grandma's paneer". */
+export const MAX_FOOD_LABEL = 80;
 const MAX_UNIT = "portion:".length + 80;
 /** One bound for client factors, DB factor rows and the canvas serializer. */
 export const MAX_FACTOR = 2;
@@ -118,6 +120,9 @@ function validateNode(node: unknown, seen: Set<string>): string | null {
   if (node.type === "food") {
     if (typeof node.foodId !== "string" || !node.foodId.trim() || node.foodId.length > MAX_NAME) {
       return "That ingredient is not valid.";
+    }
+    if (node.label != null && (typeof node.label !== "string" || node.label.length > MAX_FOOD_LABEL)) {
+      return "An ingredient name is too long.";
     }
     // `Number.MIN_VALUE` as the lower bound rejects 0 and every negative.
     if (!finiteIn(node.grams, Number.MIN_VALUE, MAX_GRAMS)) {
@@ -353,6 +358,20 @@ export function validFactors(value: unknown): Partial<Record<NutrientCode, numbe
 }
 
 /**
+ * Normalise an ingredient's recipe-owned display name.
+ *
+ * An empty or whitespace-only value means "use the food's own name", so it
+ * becomes `null` rather than an empty heading on the canvas. The bound is the
+ * same one `validateGraphShape` enforces, which keeps live-canvas serialization
+ * and a posted graph in agreement.
+ */
+export function cleanFoodLabel(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, MAX_FOOD_LABEL) : null;
+}
+
+/**
  * Rebuild a validated graph from its known fields.
  *
  * Validation bounds counts and ranges, but the original objects also carry
@@ -368,11 +387,13 @@ export function sanitizeGraph(raw: unknown): Graph {
   return {
     nodes: graph.nodes.map((node) => {
       if (node.type === "food") {
+        const label = cleanFoodLabel(node.label);
         return {
           id: node.id,
           type: "food",
           foodId: node.foodId,
           grams: node.grams,
+          ...(label ? { label } : {}),
           ...(node.amount != null ? { amount: node.amount } : {}),
           ...(node.unit != null ? { unit: node.unit } : {}),
           ...(node.note != null ? { note: node.note } : {}),

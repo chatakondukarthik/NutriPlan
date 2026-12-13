@@ -11,6 +11,7 @@ import { addVersion, createRecipe, replaceVersion, getVersionOwner, getVersion, 
 import { computeRecipeGraph } from "@/lib/nutrition/graph-server";
 import { NUTRIENT_CODES, type NutrientCode } from "@/lib/nutrition/types";
 import { combine, perServing, scaleRollup, type Rollup } from "@/lib/nutrition/engine";
+import { cleanFoodLabel } from "@/lib/nutrition/graph-validate";
 import { cleanNote } from "@/lib/notes";
 import { normalizeInstructions } from "@/lib/text";
 import type { RecipeResult, BlockResult, YieldBasis } from "@/lib/nutrition/recipe";
@@ -147,6 +148,7 @@ export function saveGraphDraft(draft: GraphDraft): SaveGraphResult {
         unit: "g",
         preparation: "raw",
         note: input.note ?? null,
+        label: input.label ?? null,
       })),
     })),
     label: draft.versionLabel?.trim() || null,
@@ -209,19 +211,24 @@ function buildComponentsFromGraph(
     name: string;
     operation: string | null;
     outputGrams: number | null;
-    inputs: Array<{ foodId: string; grams: number; note?: string | null }>;
+    inputs: Array<{ foodId: string; grams: number; note?: string | null; label?: string | null }>;
   }> = [];
 
   for (const [id, node] of result.perNode) {
     const graphNode = byId.get(id)! as GraphProcessNode;
-    const inputs: Array<{ foodId: string; grams: number; note?: string | null }> = [];
+    const inputs: Array<{ foodId: string; grams: number; note?: string | null; label?: string | null }> = [];
     for (const edge of graph.edges) {
       if (edge.to !== id) continue;
       const from = byId.get(edge.from);
       if (from?.type === "food") {
-        // The ingredient's own note travels to component_inputs, which the
-        // recipe detail page already renders.
-        inputs.push({ foodId: from.foodId, grams: from.grams, note: from.note ?? null });
+        // The ingredient's own note and display name travel to
+        // component_inputs, which the recipe detail page already renders.
+        inputs.push({
+          foodId: from.foodId,
+          grams: from.grams,
+          note: from.note ?? null,
+          label: from.label ?? null,
+        });
       }
     }
     components.push({
@@ -234,10 +241,21 @@ function buildComponentsFromGraph(
   return components;
 }
 
-/** Trim, cap and normalise every node's note before it reaches storage. */
+/** Trim, cap and normalise every node's note and ingredient name before it reaches storage. */
 function normalizeGraphNotes(graph: Graph): Graph {
   return {
-    nodes: graph.nodes.map((node) => ({ ...node, note: cleanNote((node as { note?: unknown }).note) ?? null })),
+    nodes: graph.nodes.map((node) => {
+      if (node.type === "food") {
+        const label = cleanFoodLabel(node.label);
+        const { label: _ignored, ...rest } = node;
+        return {
+          ...rest,
+          ...(label ? { label } : {}),
+          note: cleanNote((node as { note?: unknown }).note) ?? null,
+        };
+      }
+      return { ...node, note: cleanNote((node as { note?: unknown }).note) ?? null };
+    }),
     edges: graph.edges,
   };
 }

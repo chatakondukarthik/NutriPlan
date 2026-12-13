@@ -7,7 +7,7 @@ import {
   type ExplanationRecord,
   type FactorExplanations,
 } from "@/lib/nutrition/explanation";
-import { validFactors } from "@/lib/nutrition/graph-validate";
+import { cleanFoodLabel, validFactors } from "@/lib/nutrition/graph-validate";
 
 /**
  * Serialize the *live canvas* — React Flow nodes and edges, including
@@ -23,11 +23,13 @@ export function graphFromCanvas(nodes: Node[], edges: Edge[]): Graph {
   const engineNodes: EngineNode[] = [];
   for (const node of nodes) {
     if (node.type === "food") {
-      const d = node.data as { foodId: string; grams: number; amount?: number | null; unit?: string | null; note?: string | null };
+      const d = node.data as { foodId: string; label?: string; grams: number; amount?: number | null; unit?: string | null; note?: string | null };
+      const label = cleanFoodLabel(d.label);
       engineNodes.push({
         id: node.id,
         type: "food",
         foodId: d.foodId,
+        ...(label ? { label } : {}),
         grams: d.grams,
         amount: d.amount ?? null,
         unit: d.unit ?? "g",

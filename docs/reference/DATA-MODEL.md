@@ -58,6 +58,7 @@ component_inputs
   unit         TEXT NOT NULL                      -- incl. "portion:1 pinch"
   preparation  TEXT
   note         TEXT
+  label        TEXT                               -- recipe-owned display name
 ```
 
 Deliberate choices:
@@ -67,6 +68,10 @@ Deliberate choices:
   saved with.
 - **`amount` and `unit` are stored too.** The user's original input is evidence;
   re-deriving it from grams loses intent.
+- **An ingredient can carry a recipe-owned label.** The label is display data
+  only: it lives beside `food_id`, never replaces it, and `NULL` means "use the
+  linked food's name". This lets "Amma's paneer" point at the paneer row while
+  still keeping the food visible and swappable in the editor.
 - **`snapshot` is stored on the version.** Reading a recipe never recomputes it,
   so a data correction cannot silently change a saved recipe (D-024).
 - **The name lives on `recipes`, not the version.** Renaming updates the recipe;

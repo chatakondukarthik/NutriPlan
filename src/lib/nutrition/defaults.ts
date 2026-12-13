@@ -8,7 +8,8 @@
  * so a food imported tomorrow gets a sensible default with no code
  * changes:
  *
- *   pin → last-used → portion → serving size → name/category rules → 100 g
+ *   pin → last-used → household measure → portion → serving size
+ *       → name/category rules → 100 g
  *
  * Stored candidates are validated before use: a pin pointing at a
  * portion the food no longer has is ignored rather than crashing the
@@ -73,6 +74,73 @@ function usable(food: Food, candidate: StoredAmount | null | undefined): StoredA
   if (!candidate) return null;
   if (validateStoredAmount(food, candidate)) return null;
   return { amount: candidate.amount, unit: candidate.unit };
+}
+
+/**
+ * Produce that a household weighs, even when USDA also offers cup portions.
+ * A curry recipe says "200 g tomato", not "1 cup cherry tomatoes"; the cup
+ * happens to be first in the imported portion list, so it must not win.
+ */
+const GRAM_PREFERRED = /\b(paneer|tomato(?:es)?|onions?)\b/i;
+
+/**
+ * The portion that best matches how a person would describe one item:
+ * "1 medium" first, then a whole/large/small item, then a bowl or piece.
+ * The last fallback keeps foods with only a volume portion usable.
+ */
+const PREFERRED_PORTION_LABELS = [
+  /^1\s+medium\b/i,
+  /^1\s+whole\b/i,
+  /^1\s+(?:extra\s+)?large\b/i,
+  /^1\s+small\b/i,
+  /^1\s+(?:katori|bowl|piece|slice)\b/i,
+  /^1[\s(]/,
+];
+
+function preferredPortion(food: Food) {
+  for (const pattern of PREFERRED_PORTION_LABELS) {
+    const portion = food.portions.find((candidate) => pattern.test(candidate.label));
+    if (portion) return portion;
+  }
+  return null;
+}
+
+/**
+ * Foods counted by the piece, not weighed or poured. "1 large" is a count
+ * (USDA's name for one egg), so it must not compete with "1 cup".
+ */
+function countedEggPortion(food: Food) {
+  if (!/\beggs?\b/i.test(food.name)) return null;
+  return (
+    food.portions.find((portion) =>
+      /^1\s+(?:extra large|large|medium|small|jumbo)\b/i.test(portion.label),
+    ) ??
+    food.portions.find((portion) => !/\b(cup|tbsp|tsp|ml|g)\b/i.test(portion.label)) ??
+    null
+  );
+}
+
+/**
+ * Household stage: the answer a person would give before consulting a
+ * measuring cup. Returns null when the food has no household shape and the
+ * generic portion/serving/rule chain should decide.
+ */
+function householdAmount(food: Food): DefaultAmount | null {
+  const eggPortion = countedEggPortion(food);
+  if (eggPortion) {
+    return { amount: 1, unit: `portion:${eggPortion.label}`, source: "portion" };
+  }
+
+  if (GRAM_PREFERRED.test(food.name)) {
+    const portion = preferredPortion(food);
+    const grams =
+      portion && Number.isFinite(portion.grams) && portion.grams > 0
+        ? Math.round(portion.grams)
+        : 100;
+    return { amount: grams, unit: "g", source: "rule" };
+  }
+
+  return null;
 }
 
 interface Rule {
@@ -149,6 +217,9 @@ export function defaultAmountFor(
 
   const lastUsed = usable(food, candidates.lastUsed);
   if (lastUsed) return { ...lastUsed, source: "last-used" };
+
+  const household = householdAmount(food);
+  if (household) return household;
 
   // The food's own household measures: "1 banana", "1 katori", "1 glass".
   if (food.portions.length > 0) {

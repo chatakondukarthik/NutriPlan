@@ -312,6 +312,44 @@ describe("saveGraphDraft", () => {
     expect(inputs[0].note).toBe("pat dry");
   });
 
+  it("stores a custom ingredient name on the graph and the input row", () => {
+    const result = saveGraphDraft({
+      recipeId: null,
+      name: "Amma's paneer",
+      instructions: "",
+      servings: 1,
+      graph: {
+        nodes: [
+          { id: "f1", type: "food", foodId: "paneer", grams: 50, label: "  Amma's paneer  " },
+          {
+            id: "p1",
+            type: "process",
+            operation: "fry",
+            name: "Fry paneer",
+            outputs: [{ label: "Fried paneer", tag: "consumed", split: {} }],
+          },
+        ],
+        edges: [{ id: "e1", from: "f1", to: "p1" }],
+      },
+    });
+    expect(result.ok).toBe(true);
+
+    const recipe = recipes.getRecipe(result.recipeId!)!;
+    const version = recipes.getVersion(recipe.summary.currentVersionId!)!;
+    const snapshot = version.snapshot as unknown as {
+      graph: { nodes: Array<{ id: string; label?: string | null }> };
+    };
+
+    expect(snapshot.graph.nodes.find((node) => node.id === "f1")!.label).toBe("Amma's paneer");
+    expect(version.blocks[0].inputs[0].label).toBe("Amma's paneer");
+
+    const inputs = db
+      .prepare("SELECT label FROM component_inputs")
+      .all() as Array<{ label: string | null }>;
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].label).toBe("Amma's paneer");
+  });
+
   it("stores explanations on the graph and in the per-step snapshot", () => {
     const factorExplanation = {
       ai: "Oil is retained in the paneer.",

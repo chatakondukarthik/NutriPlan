@@ -163,6 +163,7 @@ describe("builder round trip", () => {
             {
               id: "i1",
               foodId: "paneer",
+              label: null,
               grams: 200,
               amount: 1,
               unit: "portion:1 katori",

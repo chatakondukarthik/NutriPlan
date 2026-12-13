@@ -51,8 +51,8 @@ rendering a component; do not add more exceptions casually.
 
 | Area | Representative files | What is asserted |
 |---|---|---|
-| Nutrition engine | `tests/nutrition*.test.ts` | Omitted is `unknown`, never `0`; scaling; coverage; energy sanity; units and portions |
-| Recipes | `tests/recipes*.test.ts` | Drafts, blocks, output weight, immutable versions, snapshots, conversion |
+| Nutrition engine | `tests/nutrition*.test.ts`, `tests/defaults.test.ts` | Omitted is `unknown`, never `0`; scaling; coverage; energy sanity; units and portions; household defaults and egg counts |
+| Recipes | `tests/recipes*.test.ts`, `tests/graph-*.test.ts`, `tests/components/food-inspector.test.tsx` | Drafts, blocks, output weight, immutable versions, snapshots, conversion, custom ingredient names and food swaps |
 | Plan | `tests/plan*.test.ts`, `tests/targets.test.ts` | Calendar, rollups, pinned versions, day/week assessment, thresholds |
 | Profile and targets | `tests/profile*.test.ts`, `tests/targets.test.ts` | Mifflin/Katch–McArdle, pace, rails, overrides, persistence |
 | Schema and migrations | `tests/schema-version.test.ts`, `tests/db-recovery.test.ts`, `tests/household-migration.test.ts` | Newer schema refused without touching the file; pre-marker and empty-marker files migrate; unknown additive tables tolerated; interrupted `entries` rebuild recovers; ambiguous roster refused; duplicate migration idempotent |

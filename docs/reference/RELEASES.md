@@ -16,7 +16,7 @@ travel inside the SQLite file.
 
 | Place | Reads from | What it shows |
 |---|---|---|
-| Footer | `APP_VERSION` | A quiet `v0.2.0` mark; click opens the newest note |
+| Footer | `APP_VERSION` | A quiet `v0.3.0` mark; click opens the newest note |
 | Settings → About this build | `APP_VERSION`, `LATEST_RELEASE` | The running version, its date, and two ways to read the note |
 | About → Release history | `RELEASES` | Every public release, newest first |
 | First-open dialog | `LATEST_RELEASE` | The newest note, once per browser |
@@ -40,9 +40,9 @@ API that does not exist:
 
 | Change | Bump | Example |
 |---|---|---|
-| A fix with no new surface | patch | `0.2.0` → `0.2.1` |
-| A user-visible feature or workflow | minor | `0.1.0` → `0.2.0` |
-| A break in the file contract, or a change that makes an old file unsafe | major | `0.2.0` → `1.0.0` |
+| A fix with no new surface | patch | `0.3.0` → `0.3.1` |
+| A user-visible feature or workflow | minor | `0.2.0` → `0.3.0` |
+| A break in the file contract, or a change that makes an old file unsafe | major | `0.3.0` → `1.0.0` |
 
 While the app is pre-1.0, a schema migration may ride a minor release, but it
 needs a decision record and a migration test. Never reuse a version that has

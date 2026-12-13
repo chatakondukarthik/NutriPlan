@@ -35,6 +35,8 @@ export interface GraphFoodNode {
   id: string;
   type: "food";
   foodId: string;
+  /** What this recipe calls the ingredient. Absent means the food's name. */
+  label?: string | null;
   grams: number;
   /** Display quantity: what the user typed and the unit chosen, or "g". */
   amount?: number | null;

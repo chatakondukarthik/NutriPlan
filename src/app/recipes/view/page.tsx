@@ -277,7 +277,7 @@ function RecipeScreen() {
                       className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5"
                     >
                       <span className="min-w-0 text-sm">
-                        {food?.name ?? input.foodId}
+                        {input.label ?? food?.name ?? input.foodId}
                         {input.preparation && (
                           <span className="ml-1.5 text-[11px] text-ink/35">
                             {input.preparation}
@@ -290,7 +290,8 @@ function RecipeScreen() {
                         )}
                       </span>
                       <span className="tabular shrink-0 text-[11px] text-ink/45">
-                        {fmtQuantity(input.amount, input.unit)} · {fmtMass(input.grams)} g ·{" "}
+                        {fmtQuantity(input.amount, input.unit, food?.name ?? input.label)} ·{" "}
+                        {fmtMass(input.grams)} g ·{" "}
                         {fmt(kcal, 0)} kcal
                       </span>
                     </li>
