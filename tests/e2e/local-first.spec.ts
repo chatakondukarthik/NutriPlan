@@ -53,12 +53,26 @@ async function openApp(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
 }
 
-async function createFile(page: Page, targetName = "kitchen.sqlite"): Promise<string> {
+async function dismissReleaseNotes(page: Page): Promise<void> {
+  // The note is scheduled on the frame after the app chrome mounts, so wait
+  // for it rather than racing the first paint.
+  const dialog = page.getByRole("dialog", { name: /what's new in v/i });
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: /^got it$/i }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function createFile(
+  page: Page,
+  targetName = "kitchen.sqlite",
+  dismissNotes = true,
+): Promise<string> {
   const target = path.join(dir, targetName);
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: /create and download|create file/i }).click();
   await (await downloadEvent).saveAs(target);
   await expect(page.getByText("saved", { exact: true })).toBeVisible();
+  if (dismissNotes) await dismissReleaseNotes(page);
   return target;
 }
 
@@ -133,6 +147,45 @@ test("creates a file, reads it back into the app, and reopens it", async ({ page
   await reopenFile(page, file);
   await page.getByRole("link", { name: "Foods", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Spice Rack" })).toBeVisible();
+});
+
+test("shows release notes once per browser and keeps the version findable", async ({ page }) => {
+  await openApp(page);
+  const file = await createFile(page, "release-notes.sqlite", false);
+
+  const dialog = page.getByRole("dialog", { name: /what's new in v/i });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: /what's new in v\d+\.\d+\.\d+/i }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Release history" })).toHaveAttribute(
+    "href",
+    /^\/about\/?#release-notes$/,
+  );
+
+  await page.getByRole("button", { name: /^got it$/i }).click();
+  await expect(dialog).toBeHidden();
+
+  // The same browser, reopened on the same version, stays quiet.
+  await page.reload();
+  await reopenFile(page, file);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // The footer mark is the deliberate way back to the note.
+  await page.getByRole("button", { name: /NutriPlan version .*Open release notes/i }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  // About keeps the full history, not only the newest entry.
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "About", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Release history" })).toBeVisible();
+  await expect(
+    page.locator("#release-notes").getByText("Current", { exact: true }),
+  ).toBeVisible();
 });
 
 test("downloads a portable copy on demand", async ({ page }) => {

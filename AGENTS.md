@@ -8,6 +8,26 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Branches, review and merges
+
+Every change to this public repository is reviewed like a change to a public
+repository.
+
+- Never commit directly to `main` and never push to `main`. Create a feature
+  branch first.
+- Every change reaches `main` through a pull request, including one-line fixes,
+  documentation and dependency bumps.
+- An agent must not merge a pull request, enable auto-merge, delete the branch
+  after merge, push a tag, or publish a release. The owner reviews and merges.
+  Stop after opening the PR and report its URL and check results.
+- Do not force-push, rewrite shared history, or bypass branch protection.
+- If the owner explicitly asks for a merge in the current conversation, that
+  instruction is the approval; it does not carry over to later changes.
+
+The version and release-note process is in
+[`docs/reference/RELEASES.md`](docs/reference/RELEASES.md). The full
+contributor checklist is in `CONTRIBUTING.md`.
+
 ## Repository hygiene
 
 This is a public, MIT-licensed repository. The published tree contains source,

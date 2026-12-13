@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { ReleaseNotesProvider } from "@/components/release-notes";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import EmberField from "@/components/ember-field";
@@ -69,7 +70,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SpiceGlow />
       <RouteMotif />
       {file.status === "open" ? (
-        <AppChrome file={file}>{children}</AppChrome>
+        <ReleaseNotesProvider>
+          <AppChrome file={file}>{children}</AppChrome>
+        </ReleaseNotesProvider>
       ) : (
         <StartScreen file={file} />
       )}

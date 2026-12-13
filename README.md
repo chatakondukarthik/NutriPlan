@@ -94,7 +94,7 @@ Cloudflare Pages (or Workers Static Assets):
 | Framework preset | None |
 | Build command | `npm run build` |
 | Build output directory | `out` |
-| Node version | 24 (pinned by `.node-version`) |
+| Node version | 26 (pinned by `.node-version`) |
 
 Push to the connected GitHub branch and Cloudflare rebuilds. There are no
 runtime environment variables or server secrets. `public/_headers` supplies the

@@ -1,9 +1,9 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-12 — 114 files, 1,138 Vitest tests passing,
-`tsc --noEmit` clean, static export green, 22 Playwright tests passing in
-Chromium and WebKit.
+**Last verified:** 2026-12-12 — 116 files, 1,150 Vitest tests passing,
+`tsc --noEmit` clean, static export green, 24 Playwright runs (12 cases)
+passing in Chromium and WebKit.
 
 This is the map of how NutriPlan is tested: what runs automatically, what is
 still manual, and which risk each layer covers. A passing test means the
@@ -61,6 +61,7 @@ rendering a component; do not add more exceptions casually.
 | Security | `tests/security*.test.ts`, `tests/bundle-boundary.test.ts` | URL checks, no `node:` or literal `process.env` in client-reachable modules, no server-only imports in the bundle |
 | AI boundaries | `tests/ai-*.test.ts`, `tests/usda*.test.ts` | Retry/fallback, daily cap, prompt delimiters, activity refresh, USDA errors name the user's key and Settings path, no `DEMO_KEY` |
 | Activity ledger | `tests/activity-retention.test.ts`, `tests/components/activity-panel.test.tsx` | Cap/TTL pruning, durable daily budget, reading spend does not write a counter row, filter empty states |
+| Release and version | `tests/release.test.ts`, `tests/components/release-notes.test.tsx` | Version matches `package.json` and the newest note; notes newest-first; seen marker is browser-local, falls back safely, and opens once |
 | Components | `tests/components/**` | Search, forms, dialogs, keyboard, error states, accessibility contract |
 
 ---
@@ -77,6 +78,7 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Create, navigate, reopen | A created file downloads, client navigation keeps it open, a hard link returns to the gate, and the same file reopens |
 | Download a copy | The settings copy is a real SQLite file with `integrity_check = ok` and schema 1 |
 | Browser key storage | AI and USDA keys are saved in `localStorage`, absent from the exported database bytes, and still reported as saved after reopening the file |
+| Release notes | The newest note opens once in a browser, stays quiet after a reload, reopens from the footer mark, and appears in About history |
 | Read every page | Opening the diary, plan, recipes, foods, profile, about, glossary and settings does not dirty the file |
 | Save stays disabled | Save a copy is disabled on a clean file, enables after a change, and disables after the copy is downloaded |
 | Reload restores edits | A dirty reload comes back as a `browser copy` with the new row, and saving it writes a real SQLite file |

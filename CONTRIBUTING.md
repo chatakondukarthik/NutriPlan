@@ -182,11 +182,21 @@ vulnerability reporting, Actions permissions) is in
 
 ## Commit and pull-request shape
 
+- `main` is protected by review, not by good intentions. Work on a feature
+  branch; never commit or push directly to `main`.
+- Every change reaches `main` through a pull request, including documentation
+  and one-line fixes. An agent opens the PR and stops there: only the owner
+  merges, deletes the branch, tags a release or publishes it. If the owner
+  explicitly asks for a merge in the current conversation, that is the
+  approval for that PR only.
 - One logical change per commit; keep the subject in the imperative mood.
 - Explain *why* in the body when the change is not obvious.
 - Update the reference doc in the same commit as the code it describes.
 - Add or update tests for behaviour changes.
 - Keep the diff free of unrelated formatting churn.
+
+A user-visible change also bumps the version and adds a release note in the
+same PR, following [`docs/reference/RELEASES.md`](docs/reference/RELEASES.md).
 
 The pull-request template repeats the hygiene and verification checklist.
 

@@ -6,6 +6,7 @@ import { ThemeSettingsPanel } from "@/components/theme-settings";
 import { InstallAppCard } from "@/components/install-app-card";
 import { AiSettingsPanel } from "@/components/ai-settings";
 import { AiInstructionsPanel } from "@/components/ai-instructions-panel";
+import { BuildInfoPanel } from "@/components/build-info-panel";
 import { ActivityPanel } from "@/components/activity-panel";
 import { DataSourcesPanel } from "@/components/data-sources";
 import { DatabaseFilePanel } from "@/components/database-file-panel";
@@ -125,6 +126,9 @@ export default function SettingsPage() {
         <AiInstructionsPanel initial={data.masterPrompt} />
       </Rise>
       <Rise delay={0.3} className="mt-6">
+        <BuildInfoPanel />
+      </Rise>
+      <Rise delay={0.33} className="mt-6">
         <DatabaseFilePanel />
       </Rise>
       <Rise delay={0.35} className="mt-6">

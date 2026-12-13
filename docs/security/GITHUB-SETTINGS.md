@@ -29,8 +29,13 @@ and **Settings → Branches**:
       scanning**. The workflow is committed; GitHub needs one successful run to
       register the analysis.
 - [ ] **Branch protection for `main`** — require a pull request before merging,
-      require the CI check (`Typecheck, tests and static build`), disallow force
-      pushes, disallow branch deletion.
+      require both CI checks (`Typecheck, tests and static build` and
+      `Playwright (Chromium and WebKit)`), disallow force pushes, disallow
+      branch deletion, require conversation resolution. If a second maintainer
+      joins, add one required approval and enable admin enforcement.
+- [ ] **Agent merge policy** — approvals are also a repository rule. An agent
+      opens the pull request and stops; it does not merge, tag or publish.
+      See `AGENTS.md` and `CONTRIBUTING.md`.
 - [ ] **Actions permissions** — **Settings → Actions → General**:
       - allow only selected actions, or GitHub-authored actions plus the ones
         named in the workflows;
@@ -59,6 +64,25 @@ gh api repos/chatakondukarthik/NutriPlan/branches/main/protection
 
 A `404` on branch protection means it is not enabled, not that the repository
 is broken.
+
+## Current merge approval
+
+Verified on 2026-12-12: `main` requires a pull request, both CI checks, a
+resolved conversation, and forbids force pushes and branch deletion. The
+required approving-review count is 0 and admin enforcement is off because the
+repository has one maintainer; GitHub cannot require an owner to approve their
+own pull request.
+
+That makes the human approval a process rule rather than a GitHub gate:
+
+- An agent works on a branch, opens the pull request and stops.
+- The owner reviews the diff and clicks merge.
+- An agent never merges, enables auto-merge, deletes the merged branch, tags a
+  release or pushes to `main`.
+
+See the rule in `AGENTS.md` and the contributor checklist in `CONTRIBUTING.md`.
+If a second maintainer joins, set the required approval count to 1 and enable
+"Do not allow bypassing the above settings".
 
 ## What the workflows cover
 

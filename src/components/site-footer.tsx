@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { ReleaseVersionButton } from "@/components/release-version-button";
 
 /**
  * The colophon on every page: the ledger sign-off.
  * Hairline, a small thali glyph, the house rule. Deliberately quiet —
- * a printer's mark, not a footer CTA.
+ * a printer's mark, not a footer CTA. The version is the one control here:
+ * it opens the release note for the build the person is actually running.
  */
 export function SiteFooter() {
   return (
@@ -20,6 +22,7 @@ export function SiteFooter() {
           <Link href="/about" className="transition-colors hover:text-ink">About</Link>
           <Link href="/glossary" className="transition-colors hover:text-ink">Glossary</Link>
           <Link href="/settings" className="transition-colors hover:text-ink">Settings</Link>
+          <ReleaseVersionButton className="text-[9px] tracking-[0.18em] text-faint" />
         </nav>
       </div>
     </footer>

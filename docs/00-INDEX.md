@@ -54,6 +54,7 @@ means writing a new record that supersedes it.
 | [`reference/USER_SCHEMA.md`](reference/USER_SCHEMA.md) | How identity is separated from content, and why profiles are not a boundary |
 | [`reference/STACK.md`](reference/STACK.md) | What runs this, and why? |
 | [`reference/DEPENDENCIES.md`](reference/DEPENDENCIES.md) | Which versions move together, and when are updates routine or deliberate? |
+| [`reference/RELEASES.md`](reference/RELEASES.md) | How is the app versioned, where does the release note come from, and who may publish it? |
 | [`reference/TESTING.md`](reference/TESTING.md) | What is tested, how, and what is still manual? |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | How is the static site hosted, and how does the one-file backup work? |
 
