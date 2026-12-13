@@ -1,12 +1,15 @@
 import { randomUUID } from "@/lib/random";
 import { db, transaction } from "./client";
 import { rollup } from "@/lib/nutrition/engine";
+import { MAX_FOOD_LABEL } from "@/lib/nutrition/graph-validate";
 import type { RecipeResult } from "@/lib/nutrition/recipe";
 import type { PlanRecipeOption } from "@/lib/plan";
 
 export interface StoredInput {
   id: string;
   foodId: string;
+  /** The recipe's own name for the ingredient; null means the food's name. */
+  label: string | null;
   /** Resolved weight. Stored, so the version does not move if a portion table changes. */
   grams: number;
   amount: number;
@@ -80,6 +83,8 @@ export interface VersionInput {
       unit: string;
       preparation: string | null;
       note: string | null;
+      /** Recipe-owned display name; omitted or null means the food's name. */
+      label?: string | null;
     }>;
   }>;
   snapshot: RecipeResult;
@@ -123,6 +128,7 @@ interface InputRow {
   unit: string;
   preparation: string | null;
   note: string | null;
+  label: string | null;
 }
 
 /** A safe, explicitly unknown snapshot for a row we cannot parse. */
@@ -256,8 +262,8 @@ function writeBlocks(recipeVersionId: string, blocks: VersionInput["blocks"]) {
     block.inputs.forEach((input, inputIndex) => {
       db.prepare(
         `INSERT INTO component_inputs
-           (id, component_id, position, food_id, grams, amount, unit, preparation, note)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, component_id, position, food_id, grams, amount, unit, preparation, note, label)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         randomUUID(),
         blockId,
@@ -268,6 +274,7 @@ function writeBlocks(recipeVersionId: string, blocks: VersionInput["blocks"]) {
         input.unit,
         input.preparation,
         input.note,
+        input.label?.trim().slice(0, MAX_FOOD_LABEL) || null,
       );
     });
   });
@@ -582,6 +589,7 @@ export function getVersion(versionId: string): RecipeVersionDetail | undefined {
     list.push({
       id: input.id,
       foodId: input.food_id,
+      label: input.label ?? null,
       grams: input.grams,
       amount: input.amount,
       unit: input.unit,

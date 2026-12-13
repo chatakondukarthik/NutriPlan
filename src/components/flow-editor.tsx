@@ -25,6 +25,7 @@ import { searchFoods } from "@/lib/nutrition/food-search";
 import { mergeFoodLists, useFoodSearch } from "@/components/use-food-search";
 import { toGrams, fromGrams, unitsFor, parseUnitKey } from "@/lib/nutrition/units";
 import { defaultAmountFor } from "@/lib/nutrition/defaults";
+import { labelAfterFoodSwap } from "@/lib/nutrition/food-label";
 import { computeGraph, type Graph, type GraphNode as EngineNode, type GraphProcessNode } from "@/lib/nutrition/graph";
 import type { Rollup } from "@/lib/nutrition/engine";
 import { cleanNote, MAX_NOTE_LENGTH } from "@/lib/notes";
@@ -35,6 +36,7 @@ import { fmt } from "@/lib/format";
 import { NUTRIENT_CODES, NUTRIENTS } from "@/lib/nutrition/types";
 import type { Food } from "@/lib/nutrition/types";
 import { CanvasKeyboardContext, nodeTypes, type HandleActivation } from "@/components/flow-nodes";
+import { FoodInspector } from "@/components/food-inspector";
 import { FlowMinimap } from "@/components/flow-minimap";
 import { RecipeSummary } from "@/components/recipe-summary";
 import { PasteFragmentDialog } from "@/components/paste-fragment-dialog";
@@ -273,6 +275,7 @@ function FlowEditorInner({
       position: { x: 80 + Math.random() * 120, y: 80 + Math.random() * 160 },
       data: {
         label: food.name,
+        foodName: food.name,
         grams: converted.ok ? converted.grams : chosen.amount,
         amount: chosen.amount,
         unit: chosen.unit,
@@ -509,6 +512,7 @@ function FlowEditorInner({
         position: { x: 80 + Math.random() * 120, y: 100 + Math.random() * 220 },
         data: {
           label: proposal.name,
+          foodName: newFood.name,
           grams: converted.ok ? converted.grams : amount,
           amount,
           unit,
@@ -524,6 +528,56 @@ function FlowEditorInner({
     setNodes((current) =>
       current.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)),
     );
+  }
+
+  /**
+   * Point an existing ingredient at a different food without losing its
+   * place, note or custom recipe name. The default quantity comes from the
+   * new food, because the old amount was derived from the old food's
+   * portions and may not even be a valid unit for the replacement.
+   */
+  async function replaceFood(nodeId: string, food: Food) {
+    if (!library.some((candidate) => candidate.id === food.id)) {
+      setImportedFoods((current) =>
+        current.some((candidate) => candidate.id === food.id) ? current : [...current, food],
+      );
+    }
+
+    const node = nodesRef.current.find((candidate) => candidate.id === nodeId);
+    const data = node?.data as { foodId?: string; label?: string } | undefined;
+    const oldFood = library.find((candidate) => candidate.id === data?.foodId);
+    // A name that still tracks the food follows the swap. A custom name is
+    // the cook's, so it survives ("Amma's paneer" can become "Amma's tofu").
+    const nextLabel = labelAfterFoodSwap(data?.label, oldFood?.name, food.name);
+
+    const fallback = defaultAmountFor(food);
+    let chosen: { amount: number; unit: string } = fallback;
+    try {
+      const resolved = await defaultAmountAction(food.id);
+      if (resolved.ok && resolved.amount != null && resolved.unit) {
+        chosen = { amount: resolved.amount, unit: resolved.unit };
+      }
+    } catch {
+      // The food's own rules are a complete answer; the stored layers are
+      // an enhancement and must not block a replacement.
+    }
+    const parsed = parseUnitKey(chosen.unit);
+    const converted = toGrams(food, {
+      amount: chosen.amount,
+      unit: parsed.unit,
+      portionLabel: parsed.portionLabel,
+    });
+
+    patchNode(nodeId, {
+      foodId: food.id,
+      foodName: food.name,
+      label: nextLabel,
+      amount: chosen.amount,
+      unit: chosen.unit,
+      grams: converted.ok ? converted.grams : chosen.amount,
+      unknownCount: Object.values(food.nutrients).filter((value) => value.amount == null).length,
+    });
+    flashNotice(`Food changed to ${food.name}.`);
   }
 
   function removeNode(id: string) {
@@ -684,6 +738,7 @@ function FlowEditorInner({
           selected: true,
           data: {
             foodId,
+            foodName: food?.name ?? foodId,
             grams,
             amount,
             unit,
@@ -1254,7 +1309,13 @@ function FlowEditorInner({
               aiEnabled={!!aiAction?.enabled}
             />
           ) : selectedNode.type === "food" ? (
-            <FoodInspector node={selectedNode} onPatch={patchNode} onRemove={removeNode} foods={library} />
+            <FoodInspector
+              node={selectedNode}
+              onPatch={patchNode}
+              onRemove={removeNode}
+              onReplaceFood={replaceFood}
+              foods={library}
+            />
           ) : (
             <ProcessInspector
               node={selectedNode}
@@ -1375,168 +1436,6 @@ function inputsForNode(
 }
 
 /* ------------------------------------------------------------------ */
-
-function FoodInspector({
-  node, onPatch, onRemove, foods,
-}: {
-  node: Node;
-  onPatch: (id: string, patch: Record<string, unknown>) => void;
-  onRemove: (id: string) => void;
-  foods: Food[];
-}) {
-  const d = node.data as { label: string; grams: number; amount?: number | null; unit?: string | null; foodId: string; note?: string | null };
-  const food = foods.find((f) => f.id === d.foodId);
-  const amount = d.amount ?? d.grams;
-  const unitKey = d.unit ?? "g";
-  const parsed = parseUnitKey(unitKey);
-  const preview = food ? toGrams(food, { amount: Number(amount) || 0, unit: parsed.unit, portionLabel: parsed.portionLabel }) : null;
-  const resolved = preview?.ok ? preview.grams : d.grams;
-  const [showAll, setShowAll] = useState(false);
-  // Switching units re-derives the amount from grams. Keep the assumption the
-  // inverse conversion made visible even after the node data is patched.
-  const [unitNote, setUnitNote] = useState<string | null>(null);
-  const isUsda = food?.source === "usda" || food?.source === "openfoodfacts";
-  return (
-    <div>
-      <h2 className="font-display text-sm font-semibold tracking-tight text-ink">{d.label}</h2>
-      {food?.source && (
-        <p className="mt-0.5 text-[11px] text-muted">
-          {isUsda ? `Imported from ${food.source === "usda" ? "USDA FoodData Central" : "Open Food Facts"}` : `Source: ${food.source}`}
-        </p>
-      )}
-      <div className="mt-3 flex flex-col gap-1 text-xs">
-        <span className="font-medium">Amount</span>
-        <div className="flex items-stretch gap-1.5">
-          <input
-            type="number"
-            min={0}
-            step="any"
-            value={amount}
-            aria-label="Quantity"
-            onChange={(e) => {
-              const nextAmount = Math.max(0, Number(e.target.value) || 0);
-              const next = food ? toGrams(food, { amount: nextAmount, unit: parsed.unit, portionLabel: parsed.portionLabel }) : null;
-              setUnitNote(null);
-              onPatch(node.id, {
-                amount: nextAmount,
-                grams: next?.ok ? next.grams : nextAmount,
-              });
-            }}
-            className="w-24 min-w-0 flex-1 rounded-md border border-line bg-bg px-2 py-1.5 text-sm"
-          />
-          <select
-            value={unitKey}
-            aria-label="Unit"
-            onChange={(e) => {
-              const nextKey = e.target.value;
-              if (!food) {
-                onPatch(node.id, { unit: nextKey });
-                return;
-              }
-              const parsedKey = parseUnitKey(nextKey);
-              // Keep the mass, re-derive the amount for the new unit.
-              const derived = fromGrams(food, resolved, parsedKey.unit, parsedKey.portionLabel);
-              if (!derived.ok) {
-                setUnitNote(null);
-                onPatch(node.id, { unit: nextKey });
-                return;
-              }
-              setUnitNote(derived.note ?? null);
-              onPatch(node.id, { amount: derived.amount, unit: nextKey, grams: resolved });
-            }}
-            className="max-w-[130px] rounded-md border border-line bg-bg px-2 py-1.5 text-sm"
-          >
-            {food ? (
-              unitsFor(food).map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))
-            ) : (
-              <option value="g">g</option>
-            )}
-          </select>
-        </div>
-        <p className="text-[10px] text-ink/45">
-          = <span className="tabular font-medium text-ink/65">{fmt(resolved, 0)} g</span>
-          {preview && !preview.ok && (
-            <span className="ml-1 text-warn-ink">· {preview.reason}</span>
-          )}
-          {(preview?.ok && preview.note) || unitNote ? (
-            <span className="ml-1 text-warn-ink">
-              · {(preview?.ok && preview.note) || unitNote}
-            </span>
-          ) : null}
-        </p>
-      </div>
-
-      {food && (
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
-          >
-            <span className={`transition-transform ${showAll ? "rotate-90" : ""}`}>▸</span>
-            Nutrients per 100 g{food.nutrients && Object.values(food.nutrients).some((v) => v?.amount == null) ? " (some unknown)" : ""}
-          </button>
-          {showAll && (
-            <ul className="mt-2 divide-y divide-line border-t border-line text-xs">
-              {NUTRIENT_CODES.map((code) => {
-                const v = food.nutrients[code];
-                const meta = NUTRIENTS[code];
-                const unknown = v?.amount == null;
-                return (
-                  <li key={code} className="flex items-baseline justify-between gap-2 py-1.5">
-                    <span className="text-ink/70">{meta.label}</span>
-                    <span className="tabular text-ink/55">
-                      {unknown ? <span className="text-ink/30">unknown</span> : `${fmt(v.amount!, meta.precision)} ${meta.unit}`}
-                      {v?.status === "estimated" && <span className="ml-1 rounded bg-warn-soft px-1 text-[9px] text-warn-ink">est</span>}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-
-      {!food && (
-        <p className="mt-3 rounded-md border border-warn-line bg-warn-soft p-2 text-[11px] text-warn-ink">
-          This food is not in your library — its nutrients are not available. Re-add it from the palette.
-        </p>
-      )}
-
-      {/* ---------------- Note ---------------- */}
-      <label className="mt-4 flex flex-col gap-1 text-xs">
-        <span className="flex items-baseline justify-between font-medium">
-          <span>Note (optional)</span>
-          {(d.note?.length ?? 0) > MAX_NOTE_LENGTH * 0.8 && (
-            <span className="tabular text-[10px] text-ink/35">
-              {d.note?.length}/{MAX_NOTE_LENGTH}
-            </span>
-          )}
-        </span>
-        <textarea
-          value={d.note ?? ""}
-          onChange={(e) => onPatch(node.id, { note: e.target.value })}
-          rows={3}
-          maxLength={MAX_NOTE_LENGTH}
-          placeholder="e.g. Pat dry before searing."
-          className="rounded-md border border-line bg-bg px-2 py-1.5 text-sm"
-        />
-        <span className="text-[10px] text-ink/40">
-          Prep or handling detail for this ingredient. Optional — leave it empty if there is nothing worth
-          noting.
-        </span>
-      </label>
-
-      <button type="button" onClick={() => onRemove(node.id)} className="mt-4 text-xs text-danger-ink underline">
-        Remove ingredient
-      </button>
-    </div>
-  );
-}
 
 interface InputLink {
   name: string;
@@ -2034,7 +1933,8 @@ function buildInitialNodes(graph: Graph | null | undefined, layout: Record<strin
         type: "food",
         position: positioned(node.id, false),
         data: {
-          label: food?.name ?? node.foodId,
+          label: node.label?.trim() || food?.name || node.foodId,
+          foodName: food?.name ?? node.foodId,
           grams: node.grams,
           amount: node.amount ?? node.grams,
           unit: node.unit ?? "g",

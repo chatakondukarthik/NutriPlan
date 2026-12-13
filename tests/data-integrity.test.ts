@@ -108,6 +108,7 @@ describe("migrations", () => {
       expect.arrayContaining(["body_fat_percent", "pace", "target_weight_kg"]),
     );
     expect(columns("recipe_versions")).toContain("label");
+    expect(columns("component_inputs")).toContain("label");
   });
 
   it("is safe to run again on an existing file", async () => {

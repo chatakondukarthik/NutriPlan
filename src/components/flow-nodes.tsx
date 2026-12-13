@@ -2,6 +2,7 @@
 
 import { createContext, memo, useContext } from "react";
 import { Handle, Position, useNodeConnections, type NodeProps } from "@xyflow/react";
+import { eggPortionNoun } from "@/lib/format";
 
 /** A connection dot the user has armed with the keyboard, awaiting its mate. */
 export interface HandleActivation {
@@ -22,6 +23,8 @@ export const CanvasKeyboardContext = createContext<{
 
 export type FoodNodeData = {
   label: string;
+  /** The linked food's own name, kept so a custom recipe name still says what it is. */
+  foodName?: string;
   grams: number;
   /** The quantity as entered — e.g. amount: 10, unit: "portion:1 large". */
   amount?: number | null;
@@ -38,7 +41,11 @@ export type ProcessNodeData = {
 };
 
 /** Quantity as typed — "10 large", "2 tbsp" — for the ingredients line. */
-function quantityLabel(amount?: number | null, unit?: string | null): string | null {
+function quantityLabel(
+  amount?: number | null,
+  unit?: string | null,
+  foodName?: string | null,
+): string | null {
   if (amount == null || !unit) return null;
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) return null;
@@ -46,9 +53,11 @@ function quantityLabel(amount?: number | null, unit?: string | null): string | n
   const amountText = String(rounded);
   const key = unit.trim();
   if (key.startsWith("portion:")) {
+    const label = key.slice("portion:".length);
+    const noun = eggPortionNoun(label, foodName);
+    if (noun) return `${amountText} ${noun}${rounded === 1 ? "" : "s"}`;
     // Portion labels are authored "1 large" — strip a leading "1 " for plural display.
-    const label = key.slice("portion:".length).replace(/^1\s+/, "");
-    return `${amountText} ${label}`;
+    return `${amountText} ${label.replace(/^1\s+/, "")}`;
   }
   if (key === "g") return `${amountText} g`;
   if (key === "kg") return `${amountText} kg`;
@@ -138,10 +147,17 @@ export const FoodNode = memo(function FoodNode({ data, selected, id }: NodeProps
         accent
       />
       <div className="text-[10px] font-medium uppercase tracking-wider text-ink/40">Ingredient</div>
-      <div className="mt-0.5 text-sm font-semibold leading-tight">{d.label}</div>
+      <div className="mt-0.5 text-sm font-semibold leading-tight">
+        {d.label || d.foodName || "Ingredient"}
+      </div>
+      {d.foodName && d.label && d.foodName !== d.label && (
+        <div className="truncate text-[10px] text-ink/45" title={`Food: ${d.foodName}`}>
+          food: {d.foodName}
+        </div>
+      )}
       <div className="tabular mt-0.5 text-[11px] text-ink/55">
         {(() => {
-          const quantity = quantityLabel(d.amount, d.unit);
+          const quantity = quantityLabel(d.amount, d.unit, d.foodName ?? d.label);
           return quantity ? (
             <>
               <span className="font-medium text-ink/70">{quantity}</span>

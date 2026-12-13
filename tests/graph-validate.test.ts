@@ -105,6 +105,20 @@ describe("validateGraphShape", () => {
     expect(validateGraphShape(missingOutput)).toMatch(/unknown output/i);
   });
 
+  it("bounds an ingredient's recipe-owned display name", () => {
+    const named = graph({
+      nodes: [{ id: "f1", type: "food", foodId: "paneer", grams: 100, label: "Amma's paneer" }],
+      edges: [],
+    });
+    expect(validateGraphShape(named)).toBeNull();
+    expect(
+      validateGraphShape({
+        ...named,
+        nodes: [{ ...named.nodes[0], label: "x".repeat(81) }],
+      }),
+    ).toMatch(/ingredient name is too long/i);
+  });
+
   it("rejects out-of-range and over-allocated fan-out shares", () => {
     const fanOut = graph({
       nodes: [
@@ -305,6 +319,20 @@ describe("sanitizeGraph and sanitizeLayout", () => {
     const layout = sanitizeLayout({ f1: { x: 1, y: 2, blob: "x".repeat(1_000_000) } });
     expect(layout).toEqual({ f1: { x: 1, y: 2 } });
     expect(JSON.stringify(layout).length).toBeLessThan(100);
+  });
+
+  it("trims a custom ingredient name and drops an empty one", () => {
+    const raw = graph({
+      nodes: [
+        { id: "f1", type: "food", foodId: "paneer", grams: 100, label: "  Amma's paneer  " },
+        { id: "f2", type: "food", foodId: "tomato", grams: 100, label: "   " },
+      ],
+      edges: [],
+    });
+    expect(validateGraphShape(raw)).toBeNull();
+    const clean = sanitizeGraph(raw);
+    expect(clean.nodes[0]).toMatchObject({ label: "Amma's paneer" });
+    expect(clean.nodes[1]).not.toHaveProperty("label");
   });
 
   it("keeps an absent layout absent", () => {

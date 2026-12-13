@@ -115,7 +115,10 @@ const SCHEMA = `
     amount        REAL NOT NULL,
     unit          TEXT NOT NULL,
     preparation   TEXT,
-    note          TEXT
+    note          TEXT,
+    -- The recipe's own name for this ingredient, when it differs from the
+    -- food's name. Null means "use the linked food". Purely display data.
+    label         TEXT
   );
 
   CREATE INDEX IF NOT EXISTS component_inputs_component_idx
@@ -543,6 +546,7 @@ function migrate(database: SqliteDatabase): void {
   addColumn(database, "ai_calls", "call_context", "TEXT");
   addColumn(database, "usda_calls", "entity_type", "TEXT");
   addColumn(database, "usda_calls", "entity_id", "TEXT");
+  addColumn(database, "component_inputs", "label", "TEXT");
   // Carry today's historical spend across from the old ai_calls-based budget
   // before any log-pruning path can run. Existing daily counters win; a
   // missing row is the only case that needs this one-time seed.
@@ -1192,6 +1196,7 @@ const MIGRATION_TABLES = new Set([
   "profile",
   "recipes",
   "recipe_versions",
+  "component_inputs",
   "captured_food_nutrients",
   "retention_factors",
   "ai_calls",
