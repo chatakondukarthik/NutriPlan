@@ -7,14 +7,12 @@ import {
   Background,
   Controls,
   addEdge,
-  applyNodeChanges,
-  applyEdgeChanges,
   useReactFlow,
   ReactFlowProvider,
   type Node,
   type Edge,
-  type NodeChange,
-  type EdgeChange,
+  type OnNodesChange,
+  type OnEdgesChange,
   type Connection,
   SelectionMode,
 } from "@xyflow/react";
@@ -340,12 +338,12 @@ function FlowEditorInner({
     [],
   );
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) => setNodes((current) => applyNodeChanges(changes, current)),
+  const onNodesChange: OnNodesChange = useCallback(
+    (changes) => setNodes((current) => changes.applyTo(current)),
     [],
   );
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => setEdges((current) => applyEdgeChanges(changes, current)),
+  const onEdgesChange: OnEdgesChange = useCallback(
+    (changes) => setEdges((current) => changes.applyTo(current)),
     [],
   );
   const onClickConnectStart = useCallback(
