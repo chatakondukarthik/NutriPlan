@@ -1,7 +1,7 @@
 # Releases and versioning
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-12
+**Last verified:** 2026-12-13
 
 NutriPlan ships one public build from `main`, as a static export. The version
 answers one question for the person using the app: *is this build newer than
@@ -35,18 +35,108 @@ once.
 
 ## What a version means
 
-Use semantic versioning as a communication tool, not as a promise about an
-API that does not exist:
+The version is the name of a build a person can recognize. It is a
+communication tool, not a score for the size of the diff and not a promise
+about an API that does not exist.
+
+Ask in this order:
+
+1. **Would a person using the app notice the change?** If not, there is no
+   release. Tests, CI, internal refactors and docs that do not change how the
+   app is used keep the current version.
+2. **Does it only fix something?** Patch.
+3. **Does it add or change a capability, workflow, default or persisted
+   field?** Minor.
+4. **Does it break the file contract after 1.0?** Major.
 
 | Change | Bump | Example |
 |---|---|---|
-| A fix with no new surface | patch | `0.3.0` → `0.3.1` |
-| A user-visible feature or workflow | minor | `0.2.0` → `0.3.0` |
-| A break in the file contract, or a change that makes an old file unsafe | major | `0.3.0` → `1.0.0` |
+| Invisible maintenance: tests, CI, refactors with no behaviour change, docs that do not change use | none | version stays, no note |
+| A fix with no new surface: wrong copy, keyboard bug, accessibility, performance, dependency patch | patch | `0.3.0` → `0.3.1` |
+| A user-visible feature, workflow, default or additive schema migration | minor | `0.3.1` → `0.4.0` |
+| A deliberate break in the public file contract, after 1.0 | major | `1.4.2` → `2.0.0` |
 
-While the app is pre-1.0, a schema migration may ride a minor release, but it
-needs a decision record and a migration test. Never reuse a version that has
-already been deployed.
+The public contract is the file the person keeps: the SQLite schema, the
+meaning of its columns and values, and the documented export, reopen and
+recovery path. It is not the internal module layout.
+
+Before 1.0, a minor release may still change that contract when the change is
+necessary, but the release note must say so, the change needs a decision
+record, and it needs a migration test. A patch adds no new field or workflow;
+it may only fix how existing data is read or written. 1.0 is not a reward for
+a large change; it is a promise to stop making contract changes routine.
+
+### Worked examples
+
+- **A wrong portion label or a keyboard fix tomorrow:** `0.3.1`. If a person
+  sees the difference, the note says what changed. If only tests, comments or
+  CI changed, there is no release at all.
+- **A new household default, picker or screen:** `0.4.0`, because the person
+  can do something they could not do before.
+- **An additive column with a migration:** `0.4.0` before 1.0. It is still a
+  minor after 1.0 as long as the new build reads every older file.
+- **A renamed table or removed persisted field:** treat it as a contract
+  change. Before 1.0 it needs an explicit decision, a migration and a warning
+  in the note. After 1.0 it is the next major.
+- **A redesigned screen with the same file and workflows:** a minor, however
+  large it looks in review. Effort is not a version.
+
+A version is reserved when its pull request merges, not when it opens. If
+another release lands first, rebase the branch and choose the next number;
+never reuse a version that has been deployed.
+
+---
+
+## When 1.0 is earned
+
+1.0 is a stability promise about the file, not a date and not a feature
+count. Do not jump to it because the diff is large or the app has been public
+for a while. Move to 1.0 when all of these are true:
+
+- The one-file loop is boring: create, open, save, reopen, export and import
+  work on the supported browsers, with no known data-loss path.
+- The SQLite contract is documented in `DATA-MODEL.md`, and migrations from
+  every deployed 0.x schema are tested.
+- A newer build reads every older file. An older build refuses a newer file
+  without touching it, as the schema guard already does.
+- Backup, restore and corrupt-file handling are covered by tests and a
+  runbook, not just happy-path saves.
+- The core workflows the app promises — diary, plan, recipes, foods and
+  settings — are stable enough that removing one would be a deliberate major,
+  not a routine change.
+- The maintainer is ready to keep new fields additive and to rename or remove
+  persisted fields only in a major release.
+
+When those are true, ship `1.0.0` with a note that states the promise: newer
+builds keep reading the file, and contract breaks now cost a major.
+
+---
+
+## After 1.0: when 2.0 is earned
+
+A major is a deliberate break of the public contract, not a bundle of
+features. Use it for changes such as:
+
+- dropping support for opening files written by older 1.x builds;
+- an irreversible change to the storage format;
+- removing a documented workflow that people rely on;
+- a migration whose rollback would lose data or require the old build to
+  refuse the file.
+
+A visual refresh, a new screen, a new food source, many small improvements or
+a year of patches are still minor releases while the file opens and the
+documented workflows remain. There is no "we accumulated enough changes"
+major. Between majors, ship `1.x` minors and patches. The same rule applies
+to later majors: `3.0` is another deliberate contract break, not a third batch
+of features.
+
+## Who chooses
+
+The maintainer owns the number and the tag. An agent proposes the bump and the
+release note in the pull request, using this policy. When a change could be a
+patch or a minor, choose the smaller bump unless people would notice a new
+capability. Never choose a major on the agent's own initiative: ask the owner
+and record the decision.
 
 ---
 
@@ -57,10 +147,11 @@ Do this in the same pull request as the code it describes:
 1. Bump the version without creating a tag or commit:
 
    ```bash
-   npm version 0.2.1 --no-git-tag-version
+   npm version 0.3.1 --no-git-tag-version
    ```
 
-   This updates `package.json` and `package-lock.json` together.
+   Choose the number from the table above; the example is the patch after
+   `0.3.0`. This updates `package.json` and `package-lock.json` together.
 
 2. Add the newest entry to the top of `RELEASES` in `src/lib/release.ts`:
    version, ISO date, a short title, one-sentence summary, and a few changes
