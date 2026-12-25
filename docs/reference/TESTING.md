@@ -45,6 +45,11 @@ Keep DOM tests in `component` and SQLite tests in `unit`. A few `unit` files opt
 into jsdom only to test browser globals (storage, motion sound) without
 rendering a component; do not add more exceptions casually.
 
+The component setup in `tests/setup/dom.ts` supplies the browser APIs jsdom
+lacks (`matchMedia`, `ResizeObserver`, canvas and object URLs) once for every
+test. Keep those shims there rather than feature-detecting them in individual
+test files.
+
 ---
 
 ## What the unit and component layers cover
