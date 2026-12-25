@@ -1,7 +1,7 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-25 — 122 files, 1,200 Vitest tests passing,
+**Last verified:** 2026-12-25 — 123 files, 1,210 Vitest tests passing,
 `tsc --noEmit` clean, static export green, 24 Playwright runs (12 cases)
 passing in Chromium and WebKit.
 
@@ -67,7 +67,7 @@ test files.
 | AI boundaries | `tests/ai-*.test.ts`, `tests/usda*.test.ts` | Retry/fallback, daily cap, prompt delimiters, activity refresh, USDA errors name the user's key and Settings path, no `DEMO_KEY` |
 | Activity ledger | `tests/activity-retention.test.ts`, `tests/components/activity-panel.test.tsx` | Cap/TTL pruning, durable daily budget, reading spend does not write a counter row, filter empty states |
 | Release and version | `tests/release.test.ts`, `tests/components/release-notes.test.tsx` | Version matches `package.json` and the newest note; notes newest-first; seen marker is browser-local, falls back safely, and opens once |
-| Dependency automation | `tests/dependabot-triage.test.ts`, `tests/opencode-pr-review.test.ts` | Risk tiers, comment upsert, risk-label replacement, auto-merge enable/disable actions, dry-run reads only, optional OpenCode review isolation, output bounds and sanitized failure reasons |
+| Dependency automation | `tests/dependabot-triage.test.ts`, `tests/dependabot-auto-merge.test.ts`, `tests/opencode-pr-review.test.ts` | Risk tiers, comment upsert, risk-label replacement, auto-merge enable/disable actions, dry-run reads only, benign unstable-status refusal versus unexpected mutation failures, optional OpenCode review isolation, output bounds and sanitized failure reasons |
 | Components | `tests/components/**` | Search, forms, dialogs, keyboard, error states, accessibility contract |
 
 ---

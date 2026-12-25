@@ -6,6 +6,9 @@ name: Dependabot policy check
 # PR text as untrusted data. Auto-merge is opt-in: the owner must enable
 # "Allow auto-merge" in repository settings and set the repository variable
 # DEPENDABOT_AUTO_MERGE to low or medium. With it unset/off, nothing is armed.
+# GitHub refuses to arm auto-merge once no required check is pending (or when
+# another non-required check is red); that "unstable status" refusal is logged
+# as a benign no-op so this optional job cannot leave a red check behind.
 # See docs/reference/DEPENDENCIES.md.
 on:
   pull_request:
@@ -100,31 +103,22 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Check out trusted base commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
       - name: Arm or disarm GitHub auto-merge
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           AUTO_MERGE_ACTION: ${{ needs.triage.outputs.auto_merge_action }}
           PULL_NODE_ID: ${{ needs.triage.outputs.pull_node_id }}
           EVALUATED_HEAD_SHA: ${{ needs.triage.outputs.head_sha }}
-        run: |
-          if [ -z "$PULL_NODE_ID" ] || [ -z "$EVALUATED_HEAD_SHA" ]; then
-            echo "Missing pull request node id or evaluated head SHA; refusing to change auto-merge." >&2
-            exit 1
-          fi
-          if [ "$AUTO_MERGE_ACTION" = "enable" ]; then
-            CURRENT_HEAD="$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)"
-            if [ "$CURRENT_HEAD" != "$EVALUATED_HEAD_SHA" ]; then
-              echo "PR head changed since the policy check; leaving auto-merge to the newer run."
-              exit 0
-            fi
-            gh api graphql \
-              -f query='mutation($id: ID!, $headOid: GitObjectID) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $headOid}) { pullRequest { id } } }' \
-              -f id="$PULL_NODE_ID" \
-              -f headOid="$EVALUATED_HEAD_SHA" >/dev/null
-          elif [ "$AUTO_MERGE_ACTION" = "disable" ]; then
-            gh api graphql \
-              -f query='mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { pullRequest { id } } }' \
-              -f id="$PULL_NODE_ID" >/dev/null
-          fi
+        run: node scripts/dependabot-auto-merge.mjs

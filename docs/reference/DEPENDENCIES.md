@@ -95,9 +95,14 @@ again. With mode `off`, existing auto-merge state is left untouched.
 
 Auto-merge still waits for branch protection. If the PR branch is behind `main`
 (the required checks are strict), update the branch, for example with
-`@dependabot rebase`, before expecting the merge to complete. If the repository
-setting or token permission is missing, the mutation fails instead of falling
-back to an unguarded merge.
+`@dependabot rebase`, before expecting the merge to complete. GitHub only
+accepts the enable mutation while an unsatisfied requirement (such as a pending
+required check) exists. If the PR is already merge-ready, or another
+non-required check is not green, GitHub answers `Pull request is in unstable
+status`; the job logs a notice and exits successfully without arming or merging,
+so merge that PR manually once checks pass. Any other mutation failure, such as
+a missing repository setting or token permission, fails the job instead of
+falling back to an unguarded merge.
 
 `OPENCODE_API_KEY` (a Dependabot secret) can optionally add a short read-only
 OpenCode advisory paragraph to the same comment. OpenCode runs with provider
