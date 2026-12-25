@@ -9,11 +9,6 @@ import { ImageCapture, type CapturedImage } from "@/components/image-capture";
  * naturally lands after copying a screenshot.
  */
 
-if (typeof URL.createObjectURL !== "function") {
-  URL.createObjectURL = () => "blob:fake";
-  URL.revokeObjectURL = () => undefined;
-}
-
 const onChange = vi.fn();
 
 beforeEach(() => {

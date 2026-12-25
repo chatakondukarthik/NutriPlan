@@ -1,10 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-
-if (typeof URL.createObjectURL !== "function") {
-  URL.createObjectURL = () => "blob:fake";
-  URL.revokeObjectURL = () => undefined;
-}
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGenerator } from "@/components/recipe-generator";
 import type { RecipePlan } from "@/lib/ai-generate-recipe";
