@@ -297,7 +297,12 @@ describe("Dependabot policy evaluation", () => {
 
   it("renders optional OpenCode text as escaped, bounded, untrusted advisory", () => {
     const review = `<!-- ${COMMENT_MARKER} -->\n<script>alert(1)</script>\nCheck the release notes.`;
-    const result = evaluate({ openCodeReview: review });
+    const result = evaluate({
+      pull: makePull({ title: "Fix <b>title</b> *markup* `here` | pipe" }),
+      openCodeReview: review,
+    });
+    expect(result.comment).toContain("Fix &lt;b&gt;title&lt;/b&gt; &#42;markup&#42; &#96;here&#96; &#124; pipe");
+    expect(result.comment).not.toContain("<b>title</b>");
     expect(result.openCodeReviewIncluded).toBe(true);
     expect(result.comment).toContain("OpenCode advisory review (untrusted, AI-generated)");
     expect(result.comment).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");

@@ -219,21 +219,36 @@ export function isDependabotPullRequest(pull, repo) {
   );
 }
 
+const INLINE_ENTITIES = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "`": "&#96;",
+  "*": "&#42;",
+  "_": "&#95;",
+  "[": "&#91;",
+  "]": "&#93;",
+  "|": "&#124;",
+};
+
 function sanitizeCodeSpan(value) {
-  return String(value ?? "").replace(/`/g, "\\`").replace(/\|/g, "\\|");
+  return String(value ?? "")
+    .replace(/[\u0000-\u0020\u007f`|\\<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
 }
 
 function sanitizeInlineText(value) {
   return String(value ?? "")
     .replace(/\s+/g, " ")
-    .replace(/[<>`*_[\]|]/g, "\\$&")
-    .trim();
+    .trim()
+    .replace(/[&<>`*_[\]|]/g, (char) => INLINE_ENTITIES[char]);
 }
 
 export function sanitizeReviewText(text, maxLength = REVIEW_MAX_LENGTH) {
   let cleaned = String(text ?? "")
     .replace(/\r\n?/g, "\n")
-    .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .trim();
   if (!cleaned) return "";
