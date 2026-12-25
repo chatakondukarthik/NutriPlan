@@ -78,6 +78,36 @@ export function buildOpenCodeConfig(model = DEFAULT_OPENCODE_MODEL) {
   };
 }
 
+function cleanErrorText(value, maxLength) {
+  return String(value ?? "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+export function parseOpenCodeError(stdout) {
+  for (const line of String(stdout ?? "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("{")) continue;
+    try {
+      const event = JSON.parse(trimmed);
+      if (event?.type !== "error") continue;
+      const error = event.error ?? {};
+      const type = cleanErrorText(error.type, 80) || "error";
+      const status =
+        Number.isInteger(error.status) && error.status >= 100 && error.status < 600
+          ? ` (HTTP ${error.status})`
+          : "";
+      const message = cleanErrorText(error.message, 200);
+      return message ? `${type}${status}: ${message}` : `${type}${status}`;
+    } catch {
+      // Non-JSON log lines are ignored; only structured error events are read.
+    }
+  }
+  return "";
+}
+
 export function parseOpenCodeOutput(stdout) {
   const parts = [];
   for (const line of String(stdout ?? "").split(/\r?\n/)) {
@@ -142,10 +172,23 @@ export function runOpenCodeReview({
       };
     }
     if (result?.status !== 0) {
-      return { ok: false, reason: `OpenCode exited with status ${result?.status ?? "unknown"}` };
+      const status = result?.status ?? "unknown";
+      const detail = parseOpenCodeError(result?.stdout);
+      return {
+        ok: false,
+        reason: detail ? `OpenCode exited with status ${status}: ${detail}` : `OpenCode exited with status ${status}`,
+      };
     }
-    const text = parseOpenCodeOutput(result.stdout).slice(0, REVIEW_OUTPUT_LIMIT).trim();
-    if (!text) return { ok: false, reason: "OpenCode returned no advisory text" };
+    const text = parseOpenCodeOutput(result?.stdout).slice(0, REVIEW_OUTPUT_LIMIT).trim();
+    if (!text) {
+      const detail = parseOpenCodeError(result?.stdout);
+      return {
+        ok: false,
+        reason: detail
+          ? `OpenCode returned no advisory text: ${detail}`
+          : "OpenCode returned no advisory text",
+      };
+    }
     return { ok: true, text };
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -247,17 +290,13 @@ async function main() {
     throw new Error("Set GITHUB_REPOSITORY and GITHUB_EVENT_PATH, or pass --repo and --pr.");
   }
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
-  const review = await runAdvisoryReview({
+  await runAdvisoryReview({
     repo,
     number: pr,
     token,
     outputPath: args.outputPath,
     apiUrl: args.apiUrl,
   });
-  if (!review.ok && !review.skipped) {
-    console.error(`OpenCode advisory review failed: ${review.reason}`);
-    process.exitCode = 1;
-  }
 }
 
 const invokedDirectly =

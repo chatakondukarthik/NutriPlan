@@ -62,7 +62,11 @@ read-only Dependabot advisory step; add it under **Settings → Secrets and
 variables → Dependabot**, not Actions secrets. An optional repository variable
 `OPENCODE_MODEL` can override the advisory model. With no `OPENCODE_API_KEY`,
 that step skips cleanly; the deterministic policy comment and labels still run
-with the workflow's built-in token. After adding the secret, trigger a new
+with the workflow's built-in token. The advisory is optional and non-gating: if
+the CLI cannot start or the model call fails (for example a provider quota or
+rate-limit error), the step logs a bounded, sanitized reason and the
+deterministic comment still posts. Set `OPENCODE_MODEL` to an available model
+if the default is rate-limited. After adding the secret, trigger a new
 Dependabot PR event (for example `@dependabot rebase`) so an existing PR picks
 it up. Do not add any other secrets for automation.
 

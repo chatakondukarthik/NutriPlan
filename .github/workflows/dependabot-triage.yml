@@ -43,6 +43,9 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # OpenCode is optional and non-gating: provider, startup, timeout and
+      # empty-output failures log a bounded, sanitized reason and exit 0 so the
+      # deterministic policy comment still posts.
       - name: Check optional OpenCode review
         id: opencode-config
         env:

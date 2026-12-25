@@ -104,9 +104,13 @@ OpenCode advisory paragraph to the same comment. OpenCode runs with provider
 tools denied in a fresh temporary directory, receives no GitHub token, treats
 the PR body as untrusted data, and its escaped, bounded output is labelled
 untrusted AI-generated text. If the secret is missing or the call fails, the
-deterministic comment is still posted. The optional `OPENCODE_MODEL` repository
-variable overrides the default `opencode/deepseek-v4.1-flash-free` model. The
-advisory never changes the risk tier, labels or auto-merge action.
+deterministic comment is still posted; handled failures exit 0 after logging a
+bounded, sanitized reason from OpenCode's structured error event (for example
+`provider.free-limit (HTTP 429)` when a free-model quota or rate limit is hit).
+The optional `OPENCODE_MODEL` repository variable overrides the default
+`opencode/deepseek-v4.1-flash-free` model; set it to an available model if the
+default is rate-limited. The advisory never changes the risk tier, labels or
+auto-merge action.
 
 ## Major updates
 
