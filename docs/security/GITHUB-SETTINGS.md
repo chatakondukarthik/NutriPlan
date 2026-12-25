@@ -41,8 +41,9 @@ and **Settings → Branches**:
         named in the workflows;
       - set the default `GITHUB_TOKEN` permission to read-only;
       - disallow GitHub Actions from creating or approving pull requests.
-- [ ] **Dependabot** — keep alerts and security updates on; review the weekly
-      npm and Actions PRs rather than merging them blindly.
+- [ ] **Dependabot** — keep alerts and security updates on; keep auto-merge off
+      and review the weekly npm and Actions PRs plus the Dependabot policy
+      comment rather than merging them blindly.
 - [ ] **Secret scanning non-provider patterns** — optional; enabling it catches
       more custom token shapes at the cost of more false positives.
 - [ ] **Secret scanning validity checks** — optional; asks the provider whether
@@ -51,6 +52,14 @@ and **Settings → Branches**:
 Do not add repository secrets for the build. The static app needs none; AI and
 USDA keys are entered by each user in the browser and are never stored on the
 host.
+
+The only optional secret is the Dependabot secret `OPENCODE_API_KEY` for the
+read-only Dependabot advisory step; add it under **Settings → Secrets and
+variables → Dependabot**, not Actions secrets. An optional repository variable
+`OPENCODE_MODEL` can override the advisory model. With no `OPENCODE_API_KEY`,
+that step skips cleanly; the deterministic policy comment and labels still run
+with the workflow's built-in token. Do not add any other secrets for
+automation.
 
 ## Verify from the command line
 
@@ -90,6 +99,7 @@ If a second maintainer joins, set the required approval count to 1 and enable
 |---|---|
 | `.github/workflows/ci.yml` | Typecheck, Vitest, static export, Playwright (Chromium + WebKit) |
 | `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes |
+| `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot policy comment and labels; optional read-only OpenCode advisory |
 
 ## If a secret is found
 

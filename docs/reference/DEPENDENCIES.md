@@ -36,6 +36,44 @@ the required checks pass; these updates rarely need code changes. The lockfile
 is what makes this safe: `npm ci` installs exactly the graph that CI tested,
 not whatever a range resolves to on a later day.
 
+## Dependabot policy check
+
+`.github/workflows/dependabot-triage.yml` runs on same-repository Dependabot
+PRs only. It checks out the trusted base commit without persisted credentials
+and never executes code from the pull request head. `scripts/dependabot-triage.mjs`
+reads the PR metadata, changed files and both manifest/lockfile pairs through
+the GitHub API, then upserts one bot comment keyed by a hidden marker and adds
+the `dependencies` / `github-actions` labels (creating them if missing).
+
+The deterministic verdict is:
+
+- **Routine minor/patch batch** — only `package.json` and
+  `package-lock.json` changed, every direct update is minor or patch,
+  `package.json` changed only inside `dependencies` / `devDependencies`, and
+  the lockfile root and resolved versions agree with the manifest.
+- **Manual review required** — anything else: majors, downgrades,
+  prereleases or unclassifiable versions, added or removed dependencies,
+  manifest metadata edits, split or mismatched manifest/lockfile changes,
+  unexpected files, or a PR mixing npm and Actions updates. The comment lists
+  each flag.
+
+The check is advisory for the owner. It never approves, merges, enables
+auto-merge, pushes or deletes branches. GitHub's required checks and owner
+review still gate the merge. A clean verdict means the diff matches the
+routine batch shape; it does not assert that CI passed.
+
+`OPENCODE_API_KEY` (a Dependabot secret) can optionally add a short read-only
+OpenCode advisory paragraph to the same comment. OpenCode runs with provider
+tools denied in a fresh temporary directory, receives no GitHub token, treats
+the PR body as untrusted data, and its escaped, bounded output is labelled
+untrusted AI-generated text. If the secret is missing or the call fails, the
+deterministic comment is still posted. The optional `OPENCODE_MODEL` repository
+variable overrides the default `opencode/deepseek-v4.1-flash-free` model.
+
+Auto-merge stays off. Repository policy keeps merge approval with the owner;
+branch protection and required checks are the safety net, not a replacement for
+reading flags and release notes.
+
 ## Major updates
 
 A major version is allowed to change behaviour or drop support. Dependabot may

@@ -1,0 +1,75 @@
+name: Dependabot policy check
+
+# Dependabot pull requests cannot read Actions secrets, but can use Dependabot
+# secrets and the token permissions requested below. This workflow checks out
+# only the trusted base commit, never executes pull-request code, and treats
+# PR text as untrusted data. Keep it that way; see docs/reference/DEPENDENCIES.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: dependabot-triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    name: Dependabot policy triage
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out trusted base commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Check optional OpenCode review
+        id: opencode-config
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          if [ -n "$OPENCODE_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "OPENCODE_API_KEY is not configured; skipping OpenCode advisory review."
+          fi
+
+      - name: Install OpenCode CLI
+        if: steps.opencode-config.outputs.enabled == 'true'
+        continue-on-error: true
+        env:
+          OPENCODE_CLI_VERSION: "2.6.7"
+        run: |
+          CLI_DIR="$RUNNER_TEMP/opencode-cli"
+          npm install --prefix "$CLI_DIR" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund "@opencode/cli@${OPENCODE_CLI_VERSION}"
+          node "$CLI_DIR/node_modules/@opencode/cli/postinstall.mjs"
+
+      - name: OpenCode advisory review
+        if: steps.opencode-config.outputs.enabled == 'true'
+        continue-on-error: true
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_MODEL: ${{ vars.OPENCODE_MODEL }}
+          OPENCODE_REVIEW_FILE: ${{ runner.temp }}/opencode-review.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OPENCODE_BIN="$RUNNER_TEMP/opencode-cli/node_modules/.bin/opencode" node scripts/opencode-pr-review.mjs --output "$OPENCODE_REVIEW_FILE"
+
+      - name: Post deterministic policy comment and labels
+        env:
+          OPENCODE_REVIEW_FILE: ${{ runner.temp }}/opencode-review.md
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/dependabot-triage.mjs --review-file "$OPENCODE_REVIEW_FILE"
