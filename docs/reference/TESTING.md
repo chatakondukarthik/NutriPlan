@@ -1,7 +1,7 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-12 — 116 files, 1,150 Vitest tests passing,
+**Last verified:** 2026-12-25 — 120 files, 1,172 Vitest tests passing,
 `tsc --noEmit` clean, static export green, 24 Playwright runs (12 cases)
 passing in Chromium and WebKit.
 
@@ -44,6 +44,11 @@ Repository tests use a real SQLite file through `node:sqlite`. The browser uses
 Keep DOM tests in `component` and SQLite tests in `unit`. A few `unit` files opt
 into jsdom only to test browser globals (storage, motion sound) without
 rendering a component; do not add more exceptions casually.
+
+The component setup in `tests/setup/dom.ts` supplies the browser APIs jsdom
+lacks (`matchMedia`, `ResizeObserver`, canvas and object URLs) once for every
+test. Keep those shims there rather than feature-detecting them in individual
+test files.
 
 ---
 
