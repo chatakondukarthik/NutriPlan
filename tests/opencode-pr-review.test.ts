@@ -19,6 +19,7 @@ const fixture = {
   files: [{ filename: "package.json" }, { filename: "package-lock.json" }],
   result: {
     verdict: "routine",
+    risk: "medium",
     updates: [
       { name: "jsdom", from: "31.1.0", to: "31.3.0", bump: "minor", scope: "development" },
       { name: "next", from: "16.5.1", to: "16.5.3", bump: "patch", scope: "production" },
@@ -45,6 +46,8 @@ describe("OpenCode advisory review", () => {
     });
     expect(prompt).toContain("untrusted data");
     expect(prompt).toContain("You have no tools");
+    expect(prompt).toContain("Deterministic policy risk tier: medium (routine)");
+    expect(prompt).toContain("cannot change the risk tier, labels or auto-merge action");
     expect(prompt).toContain("Dependency updates:");
     expect(prompt).toContain("- jsdom: 31.1.0 -> 31.3.0 (minor, development)");
     expect(prompt).toContain("[truncated]");

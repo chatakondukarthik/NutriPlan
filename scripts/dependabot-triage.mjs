@@ -3,14 +3,19 @@
  * Deterministic policy check for Dependabot pull requests.
  *
  * Reads PR metadata, changed files and the base/head manifest and lockfile
- * through the GitHub API, then posts one maintained policy comment and adds
- * dependency labels. It never approves, merges, enables auto-merge or pushes.
+ * through the GitHub API, evaluates a risk tier, posts one maintained policy
+ * comment, applies labels, and writes an auto-merge action output when the
+ * repository owner opted in with DEPENDABOT_AUTO_MERGE.
  *
- * The workflow that invokes this script runs on `pull_request_target` for
- * Dependabot PRs only, checks out the trusted base commit and never executes
- * anything from the pull request head. Keep it that way.
+ * The triage job never approves, merges directly, pushes or deletes branches.
+ * Arming GitHub auto-merge is a separate job that only handles low/medium
+ * tiers allowed by the configured mode.
+ *
+ * The workflow that invokes this script triggers on `pull_request` for
+ * same-repository Dependabot PRs, checks out the trusted base commit and never
+ * executes anything from the pull request head. Keep it that way.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,12 +23,16 @@ export const COMMENT_MARKER = "<!-- nutriplan-dependabot-triage:v1 -->";
 export const DEFAULT_API_URL = "https://api.github.com";
 export const DEPENDABOT_LOGIN = "dependabot[bot]";
 export const REVIEW_MAX_LENGTH = 3500;
+export const RISK_TIERS = ["low", "medium", "high"];
+export const AUTO_MERGE_MODES = ["off", "low", "medium"];
 
 const FRAMEWORK_PACKAGES = new Set(["next", "react", "react-dom"]);
 const PACKAGE_FILES = new Set(["package.json", "package-lock.json"]);
 const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const SECURITY_MENTION =
   /\b(?:security|vulnerab\w*)\b|\b(?:GHSA|CVE)-\d|\bsecurity[- ](?:fix|update|advisory|patch)/i;
+
+const RISK_LABELS = new Set(RISK_TIERS.map((tier) => `risk:${tier}`));
 
 const LABEL_DEFINITIONS = {
   dependencies: {
@@ -34,7 +43,43 @@ const LABEL_DEFINITIONS = {
     color: "2b67a5",
     description: "GitHub Actions updates",
   },
+  "risk:low": {
+    color: "0e8a16",
+    description: "Patch-only Dependabot batch; auto-merge eligible when the owner enables it",
+  },
+  "risk:medium": {
+    color: "fbca04",
+    description: "Routine Dependabot batch; owner review before merge",
+  },
+  "risk:high": {
+    color: "b60205",
+    description: "Manual review required (major, unusual or unexpected change)",
+  },
 };
+
+export function normalizeAutoMergeMode(value) {
+  const mode = String(value ?? "").trim().toLowerCase() || "off";
+  if (!AUTO_MERGE_MODES.includes(mode)) {
+    throw new Error(`Invalid DEPENDABOT_AUTO_MERGE value "${value}"; use off, low or medium.`);
+  }
+  return mode;
+}
+
+export function isAutoMergeAllowed(risk, mode = "off") {
+  const normalized = normalizeAutoMergeMode(mode);
+  if (normalized === "off") return false;
+  if (normalized === "low") return risk === "low";
+  return risk === "low" || risk === "medium";
+}
+
+export function decideAutoMergeAction({ risk, mode = "off", autoMerge = false }) {
+  const normalized = normalizeAutoMergeMode(mode);
+  if (normalized === "off") return "none";
+  if (isAutoMergeAllowed(risk, normalized)) {
+    return autoMerge ? "none" : "enable";
+  }
+  return autoMerge ? "disable" : "none";
+}
 
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
@@ -281,6 +326,25 @@ function renderFiles(files) {
   return names.join(", ") + more;
 }
 
+function verdictSummary(risk) {
+  if (risk === "low") {
+    return "Low risk — patch-only batch. Eligible for auto-merge when enabled; required checks still gate the merge.";
+  }
+  if (risk === "medium") {
+    return "Medium risk — routine minor/patch batch. Owner review and required checks still gate the merge.";
+  }
+  return "High risk — manual review required. Treat this PR as a deliberate change, not a routine batch.";
+}
+
+function autoMergeSummary(risk, autoMergeMode) {
+  const mode = normalizeAutoMergeMode(autoMergeMode);
+  if (mode === "off") return "Auto-merge is off; the owner merges after review.";
+  if (isAutoMergeAllowed(risk, mode)) {
+    return `Auto-merge is enabled for this tier (mode: \`${mode}\`); the check arms it and GitHub still waits for required checks.`;
+  }
+  return `Auto-merge is not allowed for this tier (mode: \`${mode}\`); owner review is required.`;
+}
+
 export function renderComment({
   pull,
   files,
@@ -288,14 +352,17 @@ export function renderComment({
   flags,
   notes,
   verdict,
+  risk,
+  autoMergeMode = "off",
   openCodeReview = "",
 }) {
+  const tier = RISK_TIERS.includes(risk) ? risk : verdict === "manual" ? "high" : "medium";
+  const mode = normalizeAutoMergeMode(autoMergeMode);
   const sections = [
     COMMENT_MARKER,
     "## Dependabot policy check",
-    verdict === "routine"
-      ? "**Verdict:** Routine minor/patch batch. Required checks and owner review still gate the merge."
-      : "**Verdict:** Manual review required. Treat this PR as a deliberate change, not a routine batch.",
+    `**Verdict:** ${verdictSummary(tier)}`,
+    `**Risk tier:** \`${tier}\` (label \`risk:${tier}\`). ${autoMergeSummary(tier, mode)}`,
     `**PR:** #${pull.number} — ${sanitizeInlineText(pull.title)}`,
     `**Changed files:** ${renderFiles(files)}`,
   ];
@@ -303,8 +370,10 @@ export function renderComment({
   if (flags.length > 0) {
     sections.push(`**Needs attention before merge**\n\n${flags.map((flag) => `- ${flag}`).join("\n")}`);
   } else {
+    const updatesSummary =
+      tier === "low" ? "all direct updates are patch updates" : "all direct updates are minor or patch";
     sections.push(
-      "**Policy checks:** only dependency declarations and lockfile changed; all direct updates are minor or patch; the lockfile root matches `package.json`.",
+      `**Policy checks:** only dependency declarations and lockfile changed; ${updatesSummary}; the lockfile root matches \`package.json\`.`,
     );
   }
 
@@ -330,7 +399,8 @@ export function renderComment({
 
   sections.push(
     "<sub>Generated deterministically by `.github/workflows/dependabot-triage.yml`. " +
-      "This check never approves, merges, enables auto-merge or pushes. Required checks and owner review still apply. " +
+      "This check never approves, merges directly, pushes or deletes branches. " +
+      "Auto-merge is opt-in and only arms eligible tiers; required checks still gate the merge. " +
       "Policy: `docs/reference/DEPENDENCIES.md`.</sub>",
   );
 
@@ -348,7 +418,9 @@ export function evaluatePullRequest({
   baseLock,
   headLock,
   openCodeReview = "",
+  autoMergeMode = "off",
 }) {
+  const mode = normalizeAutoMergeMode(autoMergeMode);
   const flags = [];
   const notes = [];
   const labels = ["dependencies"];
@@ -444,7 +516,12 @@ export function evaluatePullRequest({
   }
 
   const resolvedUpdates = updates;
-  const verdict = flags.length > 0 ? "manual" : "routine";
+  let risk = "high";
+  if (flags.length === 0) {
+    risk = resolvedUpdates.every((update) => update.bump === "patch") ? "low" : "medium";
+  }
+  const verdict = risk === "high" ? "manual" : "routine";
+  labels.push(`risk:${risk}`);
   const comment = renderComment({
     pull,
     files,
@@ -452,11 +529,16 @@ export function evaluatePullRequest({
     flags,
     notes,
     verdict,
+    risk,
+    autoMergeMode: mode,
     openCodeReview,
   });
 
   return {
     verdict,
+    risk,
+    autoMergeMode: mode,
+    autoMergeAllowed: isAutoMergeAllowed(risk, mode),
     updates: resolvedUpdates,
     flags,
     notes,
@@ -639,15 +721,28 @@ async function ensureLabel({ repo, name, token, fetchImpl, apiUrl }) {
 async function applyLabels({ repo, number, labels, existingLabels, token, fetchImpl, apiUrl }) {
   const existing = new Set((existingLabels ?? []).map((label) => label.name));
   const missing = labels.filter((label) => !existing.has(label));
-  if (missing.length === 0) return [];
   for (const name of missing) {
     await ensureLabel({ repo, name, token, fetchImpl, apiUrl });
   }
-  await apiRequest(fetchImpl, apiUrl, token, `/repos/${repo}/issues/${number}/labels`, {
-    method: "POST",
-    body: { labels: missing },
-  });
-  return missing;
+  if (missing.length > 0) {
+    await apiRequest(fetchImpl, apiUrl, token, `/repos/${repo}/issues/${number}/labels`, {
+      method: "POST",
+      body: { labels: missing },
+    });
+  }
+  const stale = (existingLabels ?? [])
+    .map((label) => label.name)
+    .filter((name) => RISK_LABELS.has(name) && !labels.includes(name));
+  for (const name of stale) {
+    await apiRequest(
+      fetchImpl,
+      apiUrl,
+      token,
+      `/repos/${repo}/issues/${number}/labels/${encodeURIComponent(name)}`,
+      { method: "DELETE" },
+    );
+  }
+  return { applied: missing, removed: stale };
 }
 
 export async function runTriage({
@@ -655,16 +750,24 @@ export async function runTriage({
   number,
   token,
   dryRun = false,
+  autoMergeMode = "off",
   fetchImpl = fetch,
   apiUrl = DEFAULT_API_URL,
   openCodeReview = "",
   log = console.log,
 }) {
   if (!repo || !number) throw new Error("Both a repository (owner/name) and PR number are required.");
+  const mode = normalizeAutoMergeMode(autoMergeMode);
   const pull = await fetchPullRequest(fetchImpl, apiUrl, token, repo, number);
   if (!isDependabotPullRequest(pull, repo)) {
     log(`Skipping PR #${number}: not a same-repository Dependabot PR.`);
-    return { skipped: true, verdict: "skipped" };
+    return {
+      skipped: true,
+      verdict: "skipped",
+      autoMergeAction: "none",
+      pullNodeId: "",
+      headSha: "",
+    };
   }
 
   const files = await fetchPaginated(
@@ -687,11 +790,28 @@ export async function runTriage({
     baseLock: parseManifest(baseLockText, "base package-lock.json"),
     headLock: parseManifest(headLockText, "head package-lock.json"),
     openCodeReview,
+    autoMergeMode: mode,
+  });
+  const autoMergeAction = decideAutoMergeAction({
+    risk: result.risk,
+    mode,
+    autoMerge: Boolean(pull.auto_merge),
   });
 
   if (dryRun) {
     log(result.comment);
-    return { ...result, dryRun: true, commentAction: "dry-run", labelsApplied: [] };
+    log(`Dry run: risk=${result.risk}; planned auto-merge action=${autoMergeAction}.`);
+    return {
+      ...result,
+      dryRun: true,
+      commentAction: "dry-run",
+      labelsApplied: [],
+      labelsRemoved: [],
+      autoMergeAction: "none",
+      plannedAutoMergeAction: autoMergeAction,
+      pullNodeId: pull.node_id ?? "",
+      headSha: pull.head?.sha ?? "",
+    };
   }
 
   const commentAction = await upsertComment({
@@ -702,7 +822,7 @@ export async function runTriage({
     fetchImpl,
     apiUrl,
   });
-  const labelsApplied = await applyLabels({
+  const { applied: labelsApplied, removed: labelsRemoved } = await applyLabels({
     repo,
     number,
     labels: result.labels,
@@ -712,11 +832,19 @@ export async function runTriage({
     apiUrl,
   });
   log(
-    `Dependabot triage PR #${number}: verdict=${result.verdict}; comment ${commentAction.action}; labels: ${
-      labelsApplied.length > 0 ? labelsApplied.join(", ") : "already present"
-    }.`,
+    `Dependabot triage PR #${number}: risk=${result.risk}; auto-merge=${autoMergeAction}; comment ${commentAction.action}; labels added: ${
+      labelsApplied.length > 0 ? labelsApplied.join(", ") : "none"
+    }; removed: ${labelsRemoved.length > 0 ? labelsRemoved.join(", ") : "none"}.`,
   );
-  return { ...result, commentAction: commentAction.action, labelsApplied };
+  return {
+    ...result,
+    commentAction: commentAction.action,
+    labelsApplied,
+    labelsRemoved,
+    autoMergeAction,
+    pullNodeId: pull.node_id ?? "",
+    headSha: pull.head?.sha ?? "",
+  };
 }
 
 function parseArgs(argv) {
@@ -727,6 +855,7 @@ function parseArgs(argv) {
     eventPath: process.env.GITHUB_EVENT_PATH ?? "",
     reviewFile: process.env.OPENCODE_REVIEW_FILE ?? "",
     apiUrl: process.env.GITHUB_API_URL ?? DEFAULT_API_URL,
+    autoMergeMode: process.env.DEPENDABOT_AUTO_MERGE ?? "off",
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -741,6 +870,7 @@ function parseArgs(argv) {
     else if (arg === "--event") args.eventPath = next();
     else if (arg === "--review-file") args.reviewFile = next();
     else if (arg === "--api-url") args.apiUrl = next();
+    else if (arg === "--auto-merge-mode") args.autoMergeMode = next();
     else if (arg === "--help" || arg === "-h") args.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -763,11 +893,28 @@ function readReviewFile(path) {
   return readFileSync(path, "utf8").slice(0, 20000);
 }
 
+function outputValue(value) {
+  return String(value ?? "").replace(/[\r\n]+/g, " ");
+}
+
+export function writeGitHubOutputs(result, outputPath = process.env.GITHUB_OUTPUT) {
+  if (!outputPath) return;
+  const action = outputValue(result?.autoMergeAction ?? "none");
+  const risk = outputValue(result?.risk ?? "");
+  const pullNodeId = outputValue(result?.pullNodeId ?? "");
+  const headSha = outputValue(result?.headSha ?? "");
+  appendFileSync(
+    outputPath,
+    `auto_merge_action=${action}\nrisk_tier=${risk}\npull_node_id=${pullNodeId}\nhead_sha=${headSha}\n`,
+    "utf8",
+  );
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(
-      "Usage: node scripts/dependabot-triage.mjs [--repo owner/name] [--pr N] [--event path] [--review-file path] [--dry-run]",
+      "Usage: node scripts/dependabot-triage.mjs [--repo owner/name] [--pr N] [--event path] [--review-file path] [--auto-merge-mode off|low|medium] [--dry-run]",
     );
     return;
   }
@@ -776,14 +923,16 @@ async function main() {
     throw new Error("Set GITHUB_REPOSITORY and GITHUB_EVENT_PATH, or pass --repo and --pr.");
   }
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
-  await runTriage({
+  const result = await runTriage({
     repo,
     number: pr,
     token,
     dryRun: args.dryRun,
     apiUrl: args.apiUrl,
     openCodeReview: readReviewFile(args.reviewFile),
+    autoMergeMode: args.autoMergeMode,
   });
+  writeGitHubOutputs(result);
 }
 
 const invokedDirectly =

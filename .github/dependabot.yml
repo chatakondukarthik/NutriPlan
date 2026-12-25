@@ -1,7 +1,8 @@
-# Minor and patch updates are routine: one grouped PR each week.
-# Major updates arrive separately and are merged deliberately, not automatically.
-# Runtime-coupled pins (Node, @types/node) move together; see
-# docs/reference/DEPENDENCIES.md.
+# Patch updates are routine and form the low-risk tier (auto-merge eligible
+# when the owner opts in). Minor updates stay in their own medium-risk batch
+# for owner review. Major updates arrive separately and are merged
+# deliberately, never automatically. Runtime-coupled pins (Node, @types/node)
+# move together; see docs/reference/DEPENDENCIES.md.
 version: 2
 
 updates:
@@ -14,9 +15,12 @@ updates:
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
     groups:
-      minor-and-patch:
+      patch:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
+        update-types: ["patch"]
+      minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     labels: ["dependencies"]
 
   - package-ecosystem: github-actions

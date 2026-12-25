@@ -41,9 +41,13 @@ and **Settings → Branches**:
         named in the workflows;
       - set the default `GITHUB_TOKEN` permission to read-only;
       - disallow GitHub Actions from creating or approving pull requests.
-- [ ] **Dependabot** — keep alerts and security updates on; keep auto-merge off
-      and review the weekly npm and Actions PRs plus the Dependabot policy
-      comment rather than merging them blindly.
+- [ ] **Dependabot** — keep alerts and security updates on. Auto-merge is off
+      by default; the triage check only comments and labels. For low-risk
+      patch-only auto-merge, enable **Settings → General → Pull requests →
+      Allow auto-merge** and set the repository variable
+      `DEPENDABOT_AUTO_MERGE=low`. Use `medium` only if you accept clean minor
+      batches without per-PR review. With the variable unset or `off`, the
+      check stays advisory and the owner merges.
 - [ ] **Secret scanning non-provider patterns** — optional; enabling it catches
       more custom token shapes at the cost of more false positives.
 - [ ] **Secret scanning validity checks** — optional; asks the provider whether
@@ -58,8 +62,9 @@ read-only Dependabot advisory step; add it under **Settings → Secrets and
 variables → Dependabot**, not Actions secrets. An optional repository variable
 `OPENCODE_MODEL` can override the advisory model. With no `OPENCODE_API_KEY`,
 that step skips cleanly; the deterministic policy comment and labels still run
-with the workflow's built-in token. Do not add any other secrets for
-automation.
+with the workflow's built-in token. After adding the secret, trigger a new
+Dependabot PR event (for example `@dependabot rebase`) so an existing PR picks
+it up. Do not add any other secrets for automation.
 
 ## Verify from the command line
 
@@ -85,9 +90,17 @@ own pull request.
 That makes the human approval a process rule rather than a GitHub gate:
 
 - An agent works on a branch, opens the pull request and stops.
-- The owner reviews the diff and clicks merge.
+- The owner reviews the diff and clicks merge, or explicitly asks for that PR
+  to be merged in the current conversation.
 - An agent never merges, enables auto-merge, deletes the merged branch, tags a
   release or pushes to `main`.
+
+Owner-opt-in Dependabot auto-merge is separate from the agent rule: the owner
+must enable **Allow auto-merge** in repository settings and set
+`DEPENDABOT_AUTO_MERGE=low` (or `medium`). An agent does not toggle either
+setting. The workflow then arms GitHub auto-merge only for allowed risk tiers;
+GitHub's required checks still gate the merge, high-risk PRs stay manual, and
+the workflow never approves or deletes branches.
 
 See the rule in `AGENTS.md` and the contributor checklist in `CONTRIBUTING.md`.
 If a second maintainer joins, set the required approval count to 1 and enable
@@ -99,7 +112,7 @@ If a second maintainer joins, set the required approval count to 1 and enable
 |---|---|
 | `.github/workflows/ci.yml` | Typecheck, Vitest, static export, Playwright (Chromium + WebKit) |
 | `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes |
-| `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot policy comment and labels; optional read-only OpenCode advisory |
+| `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
 
 ## If a secret is found
 

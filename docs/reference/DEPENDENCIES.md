@@ -31,10 +31,29 @@ and the types together.
 
 ## Routine updates
 
-Dependabot groups minor and patch updates into one PR each week. Merge it when
-the required checks pass; these updates rarely need code changes. The lockfile
-is what makes this safe: `npm ci` installs exactly the graph that CI tested,
-not whatever a range resolves to on a later day.
+Dependabot groups npm updates into two weekly PRs: `patch` updates in one and
+`minor` updates in another. Majors are not grouped. The lockfile is what makes
+this safe: `npm ci` installs exactly the graph that CI tested, not whatever a
+range resolves to on a later day.
+
+## Risk tiers
+
+`.github/workflows/dependabot-triage.yml` evaluates every same-repository
+Dependabot PR and assigns a deterministic risk tier, label and maintained
+comment:
+
+| Tier | Label | Shape | Handling |
+|---|---|---|---|
+| Low | `risk:low` | Clean shape with only patch updates | Auto-merge eligible when the owner opts in; otherwise ready for owner review |
+| Medium | `risk:medium` | Clean shape with one or more minor updates | Owner review; required checks still gate the merge |
+| High | `risk:high` | Any policy flag: major, downgrade, prerelease or unclassifiable version, added/removed dependency, manifest metadata edit, manifest range edit without a resolved version change, split or mismatched manifest/lockfile, missing resolved version, unexpected file, mixed npm + Actions PR, or GitHub Actions workflow change | Manual review; treat as a deliberate change |
+
+"Clean shape" means only `package.json` and `package-lock.json` changed,
+manifest changes are limited to `dependencies` / `devDependencies`, every
+direct dependency has a resolved lockfile version and the lockfile root matches
+the manifest. The check applies the matching risk label and removes a stale
+risk label if a PR changes tier. Review notes (framework pin changes, security
+fix wording, Node type moves) are informational and do not change the tier.
 
 ## Dependabot policy check
 
@@ -43,24 +62,42 @@ PRs only. It checks out the trusted base commit without persisted credentials
 and never executes code from the pull request head. `scripts/dependabot-triage.mjs`
 reads the PR metadata, changed files and both manifest/lockfile pairs through
 the GitHub API, then upserts one bot comment keyed by a hidden marker and adds
-the `dependencies` / `github-actions` labels (creating them if missing).
+the `dependencies` / `github-actions` labels (creating them if missing) plus one
+`risk:*` label.
 
-The deterministic verdict is:
+The triage job never approves, merges directly, pushes or deletes branches. It
+only comments, labels and writes an auto-merge action output. GitHub's required
+checks and owner review still gate every merge; a clean tier means the diff
+matches the shape, it does not assert that CI passed.
 
-- **Routine minor/patch batch** — only `package.json` and
-  `package-lock.json` changed, every direct update is minor or patch,
-  `package.json` changed only inside `dependencies` / `devDependencies`, and
-  the lockfile root and resolved versions agree with the manifest.
-- **Manual review required** — anything else: majors, downgrades,
-  prereleases or unclassifiable versions, added or removed dependencies,
-  manifest metadata edits, split or mismatched manifest/lockfile changes,
-  unexpected files, or a PR mixing npm and Actions updates. The comment lists
-  each flag.
+### Optional auto-merge
 
-The check is advisory for the owner. It never approves, merges, enables
-auto-merge, pushes or deletes branches. GitHub's required checks and owner
-review still gate the merge. A clean verdict means the diff matches the
-routine batch shape; it does not assert that CI passed.
+Auto-merge is off by default. The owner can opt in for low-risk updates:
+
+1. Enable **Settings → General → Pull requests → Allow auto-merge**.
+2. Optionally set the repository variable `DEPENDABOT_AUTO_MERGE` under
+   **Settings → Secrets and variables → Actions → Variables**:
+   - `low` (recommended): arm auto-merge only for `risk:low` patch-only PRs.
+   - `medium`: also arm `risk:medium` clean minor batches. Use this only if you
+     accept minor updates without per-PR review.
+   - unset or `off`: advisory only; the workflow never touches auto-merge.
+
+When the mode is `low` or `medium`, the triage job writes an `enable` or
+`disable` action plus the evaluated head SHA, and a separate job with only the
+required `contents: write` and `pull-requests: write` permissions enables or
+disables GitHub auto-merge through the `enablePullRequestAutoMerge` /
+`disablePullRequestAutoMerge` GraphQL mutations. Before enabling, it checks
+that the PR head still matches the evaluated SHA and passes that SHA as
+`expectedHeadOid`. That job never approves, merges directly or runs PR code,
+and never deletes branches. High-risk PRs are never auto-merged. If a PR
+changes to a tier above the configured threshold, auto-merge is disabled
+again. With mode `off`, existing auto-merge state is left untouched.
+
+Auto-merge still waits for branch protection. If the PR branch is behind `main`
+(the required checks are strict), update the branch, for example with
+`@dependabot rebase`, before expecting the merge to complete. If the repository
+setting or token permission is missing, the mutation fails instead of falling
+back to an unguarded merge.
 
 `OPENCODE_API_KEY` (a Dependabot secret) can optionally add a short read-only
 OpenCode advisory paragraph to the same comment. OpenCode runs with provider
@@ -68,11 +105,8 @@ tools denied in a fresh temporary directory, receives no GitHub token, treats
 the PR body as untrusted data, and its escaped, bounded output is labelled
 untrusted AI-generated text. If the secret is missing or the call fails, the
 deterministic comment is still posted. The optional `OPENCODE_MODEL` repository
-variable overrides the default `opencode/deepseek-v4.1-flash-free` model.
-
-Auto-merge stays off. Repository policy keeps merge approval with the owner;
-branch protection and required checks are the safety net, not a replacement for
-reading flags and release notes.
+variable overrides the default `opencode/deepseek-v4.1-flash-free` model. The
+advisory never changes the risk tier, labels or auto-merge action.
 
 ## Major updates
 
@@ -109,8 +143,9 @@ combination.
 
 ## Why not auto-merge majors?
 
-Branch protection already requires a pull request and passing checks. That
-prevents an accidental merge, but it cannot judge whether a migration is worth
-doing now. Auto-merging majors would hand that decision to the release
-schedule. Minors and patches are different: the ecosystem intends them to be
-compatible, so they can stay a routine batch.
+Branch protection already requires a pull request, passing checks and a
+resolution to every conversation. That prevents an accidental merge, but it
+cannot judge whether a migration is worth doing now. Auto-merging majors would
+hand that decision to the release schedule. Minor updates stay in the medium
+tier for owner review; only patch-only changes are eligible for opt-in
+auto-merge.
