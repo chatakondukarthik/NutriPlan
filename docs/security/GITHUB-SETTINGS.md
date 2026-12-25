@@ -47,7 +47,10 @@ and **Settings → Branches**:
       Allow auto-merge** and set the repository variable
       `DEPENDABOT_AUTO_MERGE=low`. Use `medium` only if you accept clean minor
       batches without per-PR review. With the variable unset or `off`, the
-      check stays advisory and the owner merges.
+      check stays advisory and the owner merges. If GitHub declines to arm
+      auto-merge because the PR is already merge-ready (no pending required
+      check), the workflow logs a notice and never merges directly; the owner
+      merges that PR manually.
 - [ ] **Secret scanning non-provider patterns** — optional; enabling it catches
       more custom token shapes at the cost of more false positives.
 - [ ] **Secret scanning validity checks** — optional; asks the provider whether
