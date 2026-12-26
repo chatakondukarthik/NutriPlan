@@ -340,7 +340,7 @@ function autoMergeSummary(risk, autoMergeMode) {
   const mode = normalizeAutoMergeMode(autoMergeMode);
   if (mode === "off") return "Auto-merge is off; the owner merges after review.";
   if (isAutoMergeAllowed(risk, mode)) {
-    return `Auto-merge is enabled for this tier (mode: \`${mode}\`); the check arms it and GitHub still waits for required checks.`;
+    return `Auto-merge is enabled for this tier (mode: \`${mode}\`); the check arms it while required checks are pending and GitHub still waits for them. If GitHub reports the PR is already merge-ready, merge it manually.`;
   }
   return `Auto-merge is not allowed for this tier (mode: \`${mode}\`); owner review is required.`;
 }
