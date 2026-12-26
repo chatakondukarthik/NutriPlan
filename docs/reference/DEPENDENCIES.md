@@ -104,18 +104,40 @@ so merge that PR manually once checks pass. Any other mutation failure, such as
 a missing repository setting or token permission, fails the job instead of
 falling back to an unguarded merge.
 
-`OPENCODE_API_KEY` (a Dependabot secret) can optionally add a short read-only
-OpenCode advisory paragraph to the same comment. OpenCode runs with provider
-tools denied in a fresh temporary directory, receives no GitHub token, treats
-the PR body as untrusted data, and its escaped, bounded output is labelled
-untrusted AI-generated text. If the secret is missing or the call fails, the
-deterministic comment is still posted; handled failures exit 0 after logging a
-bounded, sanitized reason from OpenCode's structured error event (for example
+The optional advisory requires a model and that model provider's key. Set the
+repository variable `OPENCODE_MODEL` to an OpenCode catalog selector
+(`provider/model`, optionally with `#variant`) for a provider listed below; it
+defaults to `opencode/deepseek-v4.1-flash-free`. Add the matching provider's key
+as a Dependabot secret under **Settings → Secrets and variables → Dependabot**:
+`OPENCODE_API_KEY` for `opencode/...`, `GEMINI_API_KEY` for `google/...`,
+`ANTHROPIC_API_KEY` for `anthropic/...`, `OPENAI_API_KEY` for `openai/...`,
+`OPENROUTER_API_KEY` for `openrouter/...`, `XAI_API_KEY` for `xai/...`,
+`DEEPSEEK_API_KEY` for `deepseek/...`, `GROQ_API_KEY` for `groq/...`,
+`MISTRAL_API_KEY` for `mistral/...`, `CEREBRAS_API_KEY` for `cerebras/...`,
+`TOGETHER_API_KEY` for `togetherai/...`, `DEEPINFRA_API_KEY` for
+`deepinfra/...`, `FIREWORKS_API_KEY` for `fireworks-ai/...`,
+`BASETEN_API_KEY` for `baseten/...`, `MINIMAX_API_KEY` for `minimax/...`,
+`MOONSHOT_API_KEY` for `moonshotai/...`, `VENICE_API_KEY` for `venice/...` and
+`COHERE_API_KEY` for `cohere/...`. For example,
+`OPENCODE_MODEL=google/gemini-flash-latest` with the `GEMINI_API_KEY`
+Dependabot secret reviews with Google Gemini, and
+`openrouter/<provider>/<model>` with `OPENROUTER_API_KEY` reaches the models
+that gateway offers. The workflow passes only the selected provider's key to
+the CLI and strips the others and the GitHub token before it starts.
+
+OpenCode runs in a fresh temporary directory with provider tools denied,
+treats the PR body as untrusted data, and its escaped, bounded output is
+labelled untrusted AI-generated text. If the matching key is missing, the
+model selector or provider is unsupported, or the call fails, the deterministic
+comment is still posted; handled failures exit 0 after logging a bounded,
+sanitized reason from OpenCode's structured error event (for example
 `provider.free-limit (HTTP 429)` when a free-model quota or rate limit is hit).
-The optional `OPENCODE_MODEL` repository variable overrides the default
-`opencode/deepseek-v4.1-flash-free` model; set it to an available model if the
-default is rate-limited. The advisory never changes the risk tier, labels or
-auto-merge action.
+Free OpenCode models such as `opencode/deepseek-v4.1-flash-free` are tied to an
+interactive OpenCode account connection and are quota-limited, so an API key on
+a GitHub runner can get `HTTP 429` even when the same model works in a local
+session; use a provider key and model you control for automation. List local
+model IDs with `opencode models`. The advisory never changes the risk tier,
+labels or auto-merge action.
 
 ## Major updates
 
