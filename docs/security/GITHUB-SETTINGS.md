@@ -57,18 +57,25 @@ Do not add repository secrets for the build. The static app needs none; AI and
 USDA keys are entered by each user in the browser and are never stored on the
 host.
 
-The only optional secret is the Dependabot secret `OPENCODE_API_KEY` for the
-read-only Dependabot advisory step; add it under **Settings → Secrets and
-variables → Dependabot**, not Actions secrets. An optional repository variable
-`OPENCODE_MODEL` can override the advisory model. With no `OPENCODE_API_KEY`,
-that step skips cleanly; the deterministic policy comment and labels still run
-with the workflow's built-in token. The advisory is optional and non-gating: if
-the CLI cannot start or the model call fails (for example a provider quota or
+The only optional secrets are Dependabot secrets for the read-only Dependabot
+advisory step; add them under **Settings → Secrets and variables → Dependabot**,
+not Actions secrets. Pick the model with the repository variable
+`OPENCODE_MODEL` (`provider/model`, for example
+`google/gemini-flash-latest`) and add that provider's key:
+`OPENCODE_API_KEY` for `opencode/...`, `GEMINI_API_KEY` for `google/...`,
+`OPENROUTER_API_KEY` for `openrouter/...`, or the provider key listed in
+[`../reference/DEPENDENCIES.md`](../reference/DEPENDENCIES.md). The workflow
+passes only the selected provider's key to the CLI. With no matching key, that
+step skips cleanly; the deterministic policy comment and labels still run with
+the workflow's built-in token. The advisory is optional and non-gating: if the
+CLI cannot start or the model call fails (for example a provider quota or
 rate-limit error), the step logs a bounded, sanitized reason and the
-deterministic comment still posts. Set `OPENCODE_MODEL` to an available model
-if the default is rate-limited. After adding the secret, trigger a new
-Dependabot PR event (for example `@dependabot rebase`) so an existing PR picks
-it up. Do not add any other secrets for automation.
+deterministic comment still posts. Free OpenCode models are tied to an
+interactive account connection and may return `HTTP 429` from a runner API key;
+use your own provider key for automation. After adding a secret or changing
+`OPENCODE_MODEL`, trigger a new Dependabot PR event (for example
+`@dependabot rebase`) so an existing PR picks it up. Do not add any other
+secrets for automation.
 
 ## Verify from the command line
 

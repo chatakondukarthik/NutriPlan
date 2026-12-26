@@ -4,10 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_OPENCODE_MODEL,
+  PROVIDER_API_KEY_ENV,
+  apiKeyEnvForModel,
   buildOpenCodeConfig,
   buildReviewPrompt,
   parseOpenCodeError,
   parseOpenCodeOutput,
+  providerForModel,
   runAdvisoryReview,
   runOpenCodeReview,
 } from "../scripts/opencode-pr-review.mjs";
@@ -114,6 +118,29 @@ describe("OpenCode advisory review", () => {
     expect(config.agents["dependency-review"].steps).toBe(1);
   });
 
+  it("selects the provider API key variable from the provider/model selector", () => {
+    expect(providerForModel("google/gemini-3.8-flash")).toBe("google");
+    expect(apiKeyEnvForModel("google/gemini-3.8-flash")).toBe("GEMINI_API_KEY");
+    expect(providerForModel("openrouter/anthropic/claude-sonnet-5.5#high")).toBe(
+      "openrouter",
+    );
+    expect(apiKeyEnvForModel("openrouter/anthropic/claude-sonnet-5.5")).toBe(
+      "OPENROUTER_API_KEY",
+    );
+    expect(apiKeyEnvForModel(DEFAULT_OPENCODE_MODEL)).toBe("OPENCODE_API_KEY");
+    expect(apiKeyEnvForModel("google/")).toBe("");
+    expect(apiKeyEnvForModel("no-slash")).toBe("");
+    expect(apiKeyEnvForModel("unknown/model")).toBe("");
+    expect(apiKeyEnvForModel("google/gemini 3")).toBe("");
+  });
+
+  it("keeps the workflow provider secret allowlist in sync with supported providers", () => {
+    const workflow = readFileSync(".github/workflows/dependabot-triage.yml", "utf8");
+    for (const secret of Object.values(PROVIDER_API_KEY_ENV)) {
+      expect(workflow).toContain(secret + ": ${{ secrets." + secret + " }}");
+    }
+  });
+
   it("parses text events from OpenCode JSON lines and ignores other events", () => {
     const stdout = [
       JSON.stringify({ type: "step_start" }),
@@ -194,6 +221,71 @@ describe("OpenCode advisory review", () => {
     expect(existsSync(captured!.cwd)).toBe(false);
   });
 
+  it("passes only the selected provider key and model to OpenCode", () => {
+    const previousOpenCode = process.env.OPENCODE_API_KEY;
+    const previousGemini = process.env.GEMINI_API_KEY;
+    process.env.OPENCODE_API_KEY = "should-not-leak";
+    process.env.GEMINI_API_KEY = "should-not-leak";
+    let capturedEnv: Record<string, string | undefined> | undefined;
+    let configModel = "";
+    try {
+      const review = runOpenCodeReview({
+        prompt: "Review safely.",
+        apiKey: "gemini-test-key",
+        model: "google/gemini-3.8-flash",
+        binary: "opencode",
+        spawn: spawnStub((binary, args, options) => {
+          capturedEnv = options.env;
+          const config = JSON.parse(readFileSync(join(options.cwd, "opencode.json"), "utf8"));
+          configModel = config.model;
+          return {
+            status: 0,
+            stdout: `${JSON.stringify({ type: "text", part: { text: "Gemini review." } })}\n`,
+          };
+        }),
+        timeoutMs: 5000,
+      });
+      expect(review).toEqual({ ok: true, text: "Gemini review." });
+      expect(capturedEnv?.GEMINI_API_KEY).toBe("gemini-test-key");
+      expect(capturedEnv?.OPENCODE_API_KEY).toBeUndefined();
+      expect(capturedEnv?.GITHUB_TOKEN).toBeUndefined();
+      expect(configModel).toBe("google/gemini-3.8-flash");
+    } finally {
+      if (previousOpenCode === undefined) delete process.env.OPENCODE_API_KEY;
+      else process.env.OPENCODE_API_KEY = previousOpenCode;
+      if (previousGemini === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousGemini;
+    }
+  });
+
+  it("skips unsupported or keyless models with a clear reason", () => {
+    expect(
+      runOpenCodeReview({ prompt: "x", apiKey: "test-key", model: "unknown/model" }),
+    ).toEqual({
+      ok: false,
+      skipped: true,
+      reason: 'unsupported provider "unknown" in model unknown/model',
+    });
+    expect(
+      runOpenCodeReview({ prompt: "x", apiKey: "test-key", model: "not-a-model" }),
+    ).toEqual({
+      ok: false,
+      skipped: true,
+      reason: 'invalid model "not-a-model"; expected provider/model',
+    });
+    expect(
+      runOpenCodeReview({
+        prompt: "x",
+        apiKey: "",
+        model: "google/gemini-3.8-flash",
+      }),
+    ).toEqual({
+      ok: false,
+      skipped: true,
+      reason: 'API key for provider "google" is not configured',
+    });
+  });
+
   it("skips cleanly without an API key and reports failed runs without throwing", () => {
     expect(runOpenCodeReview({ prompt: "x", apiKey: "" })).toMatchObject({
       ok: false,
@@ -268,6 +360,83 @@ describe("OpenCode advisory review", () => {
       expect(readFileSync(output, "utf8")).toBe("Advisory review text.\n");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the selected provider key from the environment", async () => {
+    const previous = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = "env-gemini-key";
+    let capturedEnv: Record<string, string | undefined> | undefined;
+    try {
+      const review = await runAdvisoryReview({
+        repo: "owner/repo",
+        number: 42,
+        token: "test-token",
+        model: "google/gemini-3.8-flash",
+        fetchImpl: makeTriageFetch(),
+        apiUrl: "https://api.github.test",
+        binary: "opencode",
+        spawn: spawnStub((binary, args, options) => {
+          capturedEnv = options.env;
+          return {
+            status: 0,
+            stdout: `${JSON.stringify({ type: "text", part: { text: "Gemini advisory." } })}\n`,
+          };
+        }),
+        log: () => {},
+      });
+      expect(review).toEqual({ ok: true, text: "Gemini advisory." });
+      expect(capturedEnv?.GEMINI_API_KEY).toBe("env-gemini-key");
+    } finally {
+      if (previous === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previous;
+    }
+  });
+
+  it("reports a missing or unsupported model provider without calling GitHub", async () => {
+    const previousGemini = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    const fetchImpl = (() => {
+      throw new Error("should not fetch");
+    }) as unknown as typeof fetch;
+    const logs: string[] = [];
+    try {
+      const missing = await runAdvisoryReview({
+        repo: "owner/repo",
+        number: 42,
+        token: "test-token",
+        model: "google/gemini-3.8-flash",
+        apiKey: "",
+        fetchImpl,
+        log: (line: string) => logs.push(line),
+      });
+      expect(missing).toEqual({
+        ok: false,
+        skipped: true,
+        reason:
+          'API key for provider "google" is not configured for model google/gemini-3.8-flash',
+      });
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toContain("OpenCode advisory review not available");
+      expect(logs[0]).toContain('API key for provider "google" is not configured');
+      expect(logs[0]).not.toContain("test-token");
+
+      const unsupportedLogs: string[] = [];
+      const unsupported = await runAdvisoryReview({
+        repo: "owner/repo",
+        number: 42,
+        token: "test-token",
+        model: "unknown/model",
+        apiKey: "test-key",
+        fetchImpl,
+        log: (line: string) => unsupportedLogs.push(line),
+      });
+      expect(unsupported).toMatchObject({ ok: false, skipped: true });
+      expect(unsupported.reason).toMatch(/unsupported OpenCode provider "unknown"/);
+      expect(unsupportedLogs.join("\n")).toMatch(/supported: /);
+    } finally {
+      if (previousGemini === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousGemini;
     }
   });
 

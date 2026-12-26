@@ -2,11 +2,13 @@
 /**
  * Optional read-only OpenCode advisory review for a Dependabot PR.
  *
- * Runs only when OPENCODE_API_KEY is configured. OpenCode gets a compact
- * prompt built from public PR metadata and manifest changes, runs in a fresh
- * temporary directory with every tool permission denied, and its output is
- * written as untrusted advisory text for the deterministic triage comment.
- * It never posts, approves, merges or has access to the GitHub token.
+ * Runs only when the API key for the provider selected in OPENCODE_MODEL is
+ * configured (for example GEMINI_API_KEY for google/... or OPENCODE_API_KEY
+ * for opencode/...). OpenCode gets a compact prompt built from public PR
+ * metadata and manifest changes, runs in a fresh temporary directory with every
+ * tool permission denied, and its output is written as untrusted advisory text
+ * for the deterministic triage comment. It never posts, approves, merges or has
+ * access to the GitHub token.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,8 +23,52 @@ import {
 } from "./dependabot-triage.mjs";
 
 export const DEFAULT_OPENCODE_MODEL = "opencode/deepseek-v4.1-flash-free";
+
+// Standard environment variables OpenCode reads for each built-in provider.
+// The workflow exposes optional Dependabot secrets under these same names.
+export const PROVIDER_API_KEY_ENV = Object.freeze({
+  opencode: "OPENCODE_API_KEY",
+  google: "GEMINI_API_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
+  openai: "OPENAI_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+  xai: "XAI_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
+  groq: "GROQ_API_KEY",
+  mistral: "MISTRAL_API_KEY",
+  cerebras: "CEREBRAS_API_KEY",
+  togetherai: "TOGETHER_API_KEY",
+  deepinfra: "DEEPINFRA_API_KEY",
+  "fireworks-ai": "FIREWORKS_API_KEY",
+  baseten: "BASETEN_API_KEY",
+  minimax: "MINIMAX_API_KEY",
+  moonshotai: "MOONSHOT_API_KEY",
+  venice: "VENICE_API_KEY",
+  cohere: "COHERE_API_KEY",
+});
+
 const BODY_PROMPT_LIMIT = 6000;
 const REVIEW_OUTPUT_LIMIT = 12000;
+
+export function parseModelSelector(model = DEFAULT_OPENCODE_MODEL) {
+  const value = String(model ?? "").trim();
+  const match = /^([a-z0-9][a-z0-9-]*)\/([^#\s]+)(?:#[^#\s]+)?$/.exec(value);
+  if (!match) return null;
+  return { provider: match[1], model: match[2] };
+}
+
+export function providerForModel(model = DEFAULT_OPENCODE_MODEL) {
+  return parseModelSelector(model)?.provider ?? "";
+}
+
+export function apiKeyEnvForModel(model = DEFAULT_OPENCODE_MODEL) {
+  const provider = providerForModel(model);
+  return provider ? (PROVIDER_API_KEY_ENV[provider] ?? "") : "";
+}
+
+export function supportedProviders() {
+  return Object.keys(PROVIDER_API_KEY_ENV).sort();
+}
 
 function truncatePromptText(text, maxLength) {
   const cleaned = String(text ?? "")
@@ -132,26 +178,47 @@ export function parseOpenCodeOutput(stdout) {
 
 export function runOpenCodeReview({
   prompt,
-  apiKey,
+  apiKey = "",
   model = DEFAULT_OPENCODE_MODEL,
   binary = "opencode",
   spawn = spawnSync,
   timeoutMs = 120000,
 }) {
+  const selectedModel = String(model || DEFAULT_OPENCODE_MODEL).trim();
+  const provider = providerForModel(selectedModel);
+  const keyEnv = apiKeyEnvForModel(selectedModel);
+  if (!keyEnv) {
+    return {
+      ok: false,
+      skipped: true,
+      reason: provider
+        ? `unsupported provider "${provider}" in model ${selectedModel}`
+        : `invalid model "${selectedModel}"; expected provider/model`,
+    };
+  }
   if (!apiKey) {
-    return { ok: false, skipped: true, reason: "OPENCODE_API_KEY is not configured" };
+    return {
+      ok: false,
+      skipped: true,
+      reason: `API key for provider "${provider}" is not configured`,
+    };
   }
 
   const directory = mkdtempSync(join(tmpdir(), "nutriplan-opencode-"));
   try {
     writeFileSync(
       join(directory, "opencode.json"),
-      `${JSON.stringify(buildOpenCodeConfig(model), null, 2)}\n`,
+      `${JSON.stringify(buildOpenCodeConfig(selectedModel), null, 2)}\n`,
       "utf8",
     );
-    const env = { ...process.env, OPENCODE_API_KEY: apiKey, OPENCODE_DISABLE_AUTOUPDATE: "true", NO_COLOR: "1" };
+    const env = { ...process.env, OPENCODE_DISABLE_AUTOUPDATE: "true", NO_COLOR: "1" };
+    for (const name of Object.values(PROVIDER_API_KEY_ENV)) delete env[name];
+    for (const name of ["GOOGLE_GENERATIVE_AI_API_KEY", "GOOGLE_API_KEY", "TOGETHER_AI_API_KEY"]) {
+      delete env[name];
+    }
     delete env.GITHUB_TOKEN;
     delete env.GH_TOKEN;
+    env[keyEnv] = apiKey;
 
     const result = spawn(
       binary,
@@ -199,20 +266,33 @@ export async function runAdvisoryReview({
   repo,
   number,
   token,
-  outputPath,
+  outputPath = "",
   fetchImpl = fetch,
   apiUrl = DEFAULT_API_URL,
-  apiKey = process.env.OPENCODE_API_KEY,
   model = process.env.OPENCODE_MODEL || DEFAULT_OPENCODE_MODEL,
+  apiKey = "",
   binary = process.env.OPENCODE_BIN || "opencode",
   spawn = spawnSync,
   log = console.log,
 }) {
-  if (!apiKey) {
-    log("OPENCODE_API_KEY is not configured; skipping OpenCode advisory review.");
-    return { ok: false, skipped: true, reason: "OPENCODE_API_KEY is not configured" };
-  }
   if (!repo || !number) throw new Error("Both a repository (owner/name) and PR number are required.");
+
+  const selectedModel = String(model || DEFAULT_OPENCODE_MODEL).trim();
+  const keyEnv = apiKeyEnvForModel(selectedModel);
+  if (!keyEnv) {
+    const provider = providerForModel(selectedModel);
+    const reason = provider
+      ? `unsupported OpenCode provider "${provider}" in model ${selectedModel}; supported: ${supportedProviders().join(", ")}`
+      : `invalid model "${selectedModel}"; expected provider/model`;
+    log(`OpenCode advisory review not available: ${reason}.`);
+    return { ok: false, skipped: true, reason };
+  }
+  const providerApiKey = apiKey || process.env[keyEnv] || "";
+  if (!providerApiKey) {
+    const reason = `API key for provider "${providerForModel(selectedModel)}" is not configured for model ${selectedModel}`;
+    log(`OpenCode advisory review not available: ${reason}.`);
+    return { ok: false, skipped: true, reason };
+  }
 
   const bundle = await fetchPullRequestBundle({ repo, number, token, fetchImpl, apiUrl });
   if (!isDependabotPullRequest(bundle.pull, repo)) {
@@ -222,7 +302,13 @@ export async function runAdvisoryReview({
 
   const result = evaluatePullRequest(bundle);
   const prompt = buildReviewPrompt({ pull: bundle.pull, files: bundle.files, result });
-  const review = runOpenCodeReview({ prompt, apiKey, model, binary, spawn });
+  const review = runOpenCodeReview({
+    prompt,
+    apiKey: providerApiKey,
+    model: selectedModel,
+    binary,
+    spawn,
+  });
   if (!review.ok) {
     log(`OpenCode advisory review not available: ${review.reason}.`);
     return review;
@@ -281,8 +367,8 @@ async function main() {
     );
     return;
   }
-  if (!process.env.OPENCODE_API_KEY) {
-    console.log("OPENCODE_API_KEY is not configured; skipping OpenCode advisory review.");
+  if (!Object.values(PROVIDER_API_KEY_ENV).some((name) => Boolean(process.env[name]))) {
+    console.log("No OpenCode provider API key is configured; skipping OpenCode advisory review.");
     return;
   }
   const { repo, pr } = resolveContext(args);
