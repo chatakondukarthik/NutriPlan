@@ -279,7 +279,11 @@ describe("OpenCode advisory review", () => {
         apiKey: "",
         model: "google/gemini-3.8-flash",
       }),
-    ).toEqual({ ok: false, skipped: true, reason: "GEMINI_API_KEY is not configured" });
+    ).toEqual({
+      ok: false,
+      skipped: true,
+      reason: 'API key for provider "google" is not configured',
+    });
   });
 
   it("skips cleanly without an API key and reports failed runs without throwing", () => {
@@ -409,11 +413,12 @@ describe("OpenCode advisory review", () => {
       expect(missing).toEqual({
         ok: false,
         skipped: true,
-        reason: "GEMINI_API_KEY is not configured for model google/gemini-3.8-flash",
+        reason:
+          'API key for provider "google" is not configured for model google/gemini-3.8-flash',
       });
       expect(logs).toHaveLength(1);
       expect(logs[0]).toContain("OpenCode advisory review not available");
-      expect(logs[0]).toContain("GEMINI_API_KEY is not configured");
+      expect(logs[0]).toContain('API key for provider "google" is not configured');
       expect(logs[0]).not.toContain("test-token");
 
       const unsupportedLogs: string[] = [];

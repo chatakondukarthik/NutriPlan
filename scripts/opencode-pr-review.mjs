@@ -185,9 +185,9 @@ export function runOpenCodeReview({
   timeoutMs = 120000,
 }) {
   const selectedModel = String(model || DEFAULT_OPENCODE_MODEL).trim();
+  const provider = providerForModel(selectedModel);
   const keyEnv = apiKeyEnvForModel(selectedModel);
   if (!keyEnv) {
-    const provider = providerForModel(selectedModel);
     return {
       ok: false,
       skipped: true,
@@ -197,7 +197,11 @@ export function runOpenCodeReview({
     };
   }
   if (!apiKey) {
-    return { ok: false, skipped: true, reason: `${keyEnv} is not configured` };
+    return {
+      ok: false,
+      skipped: true,
+      reason: `API key for provider "${provider}" is not configured`,
+    };
   }
 
   const directory = mkdtempSync(join(tmpdir(), "nutriplan-opencode-"));
@@ -285,7 +289,7 @@ export async function runAdvisoryReview({
   }
   const providerApiKey = apiKey || process.env[keyEnv] || "";
   if (!providerApiKey) {
-    const reason = `${keyEnv} is not configured for model ${selectedModel}`;
+    const reason = `API key for provider "${providerForModel(selectedModel)}" is not configured for model ${selectedModel}`;
     log(`OpenCode advisory review not available: ${reason}.`);
     return { ok: false, skipped: true, reason };
   }
