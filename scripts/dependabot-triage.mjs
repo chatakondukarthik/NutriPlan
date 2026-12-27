@@ -18,6 +18,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { analyzeRepositoryImpact } from "./dependabot-impact.mjs";
 
 export const COMMENT_MARKER = "<!-- nutriplan-dependabot-triage:v1 -->";
 export const DEFAULT_API_URL = "https://api.github.com";
@@ -345,12 +346,66 @@ function autoMergeSummary(risk, autoMergeMode) {
   return `Auto-merge is not allowed for this tier (mode: \`${mode}\`); owner review is required.`;
 }
 
+function renderImpactScan(impact) {
+  if (!Array.isArray(impact) || impact.length === 0) return "";
+  const production = impact
+    .filter((entry) => entry.scope && entry.scope !== "development")
+    .map((entry) => `\`${sanitizeCodeSpan(entry.name)}\``);
+  const lines = [
+    production.length === 0
+      ? "All direct updates are development dependencies (no direct production dependency changed)."
+      : `Production dependencies changed: ${production.join(", ")}.`,
+  ];
+
+  for (const entry of impact.slice(0, 20)) {
+    const parts = [];
+    if (entry.typePackage) parts.push("type definitions package (compile-time only)");
+    if (Array.isArray(entry.scripts) && entry.scripts.length > 0) {
+      const scripts = entry.scripts
+        .slice(0, 4)
+        .map(
+          (script) =>
+            `\`${sanitizeCodeSpan(script.name)}\` (\`${sanitizeCodeSpan(script.command)}\`)`,
+        );
+      const moreScripts = entry.scripts.length > 4 ? ` +${entry.scripts.length - 4} more` : "";
+      parts.push(`npm scripts invoking it: ${scripts.join(", ")}${moreScripts}`);
+    }
+    if (entry.referenceCount > 0) {
+      const areas = (entry.areas ?? [])
+        .slice(0, 4)
+        .map((item) => `${sanitizeInlineText(item.area)} (${item.count})`)
+        .join(", ");
+      const examples = (entry.references ?? []).slice(0, 3).map((ref) => {
+        const location = `\`${sanitizeCodeSpan(`${ref.path}${ref.line ? `:${ref.line}` : ""}`)}\``;
+        return entry.referenceCount <= 3 && ref.snippet
+          ? `${location} (\`${sanitizeCodeSpan(ref.snippet)}\`)`
+          : location;
+      });
+      const moreRefs =
+        entry.referenceCount > examples.length
+          ? ` +${entry.referenceCount - examples.length} more`
+          : "";
+      const appNote = entry.appSourceCount === 0 ? "; no app-source references" : "";
+      parts.push(
+        `referenced by ${entry.referenceCount} file${entry.referenceCount === 1 ? "" : "s"} in ${areas}: ${examples.join(", ")}${moreRefs}${appNote}`,
+      );
+    } else if (!entry.typePackage) {
+      parts.push("no direct imports or config references found");
+    }
+    if (parts.length === 0) parts.push("no usage evidence found");
+    lines.push(`- \`${sanitizeCodeSpan(entry.name)}\`: ${parts.join("; ")}.`);
+  }
+  if (impact.length > 20) lines.push(`- …and ${impact.length - 20} more updates.`);
+  return lines.join("\n");
+}
+
 export function renderComment({
   pull,
   files,
   updates,
   flags,
   notes,
+  impact = [],
   verdict,
   risk,
   autoMergeMode = "off",
@@ -375,6 +430,11 @@ export function renderComment({
     sections.push(
       `**Policy checks:** only dependency declarations and lockfile changed; ${updatesSummary}; the lockfile root matches \`package.json\`.`,
     );
+  }
+
+  const impactScan = renderImpactScan(impact);
+  if (impactScan) {
+    sections.push(`**Impact scan (static usage at base commit)**\n\n${impactScan}`);
   }
 
   if (notes.length > 0) {
@@ -417,6 +477,7 @@ export function evaluatePullRequest({
   headPackage,
   baseLock,
   headLock,
+  impact = [],
   openCodeReview = "",
   autoMergeMode = "off",
 }) {
@@ -528,6 +589,7 @@ export function evaluatePullRequest({
     updates: resolvedUpdates,
     flags,
     notes,
+    impact,
     verdict,
     risk,
     autoMergeMode: mode,
@@ -542,6 +604,7 @@ export function evaluatePullRequest({
     updates: resolvedUpdates,
     flags,
     notes,
+    impact,
     labels: [...new Set(labels)],
     comment,
     openCodeReviewIncluded: Boolean(sanitizeReviewText(openCodeReview)),
@@ -753,6 +816,7 @@ export async function runTriage({
   autoMergeMode = "off",
   fetchImpl = fetch,
   apiUrl = DEFAULT_API_URL,
+  repositoryRoot = "",
   openCodeReview = "",
   log = console.log,
 }) {
@@ -782,13 +846,37 @@ export async function runTriage({
     fetchRawFile(fetchImpl, apiUrl, token, repo, "package-lock.json", pull.base.sha),
     fetchRawFile(fetchImpl, apiUrl, token, repo, "package-lock.json", pull.head.sha),
   ]);
+  const basePackage = parseManifest(basePackageText, "base package.json");
+  const headPackage = parseManifest(headPackageText, "head package.json");
+  const baseLock = parseManifest(baseLockText, "base package-lock.json");
+  const headLock = parseManifest(headLockText, "head package-lock.json");
+  let impact = [];
+  if (repositoryRoot && basePackage && headPackage && baseLock && headLock) {
+    try {
+      const analysis = analyzeDependencyChanges({
+        basePackage,
+        headPackage,
+        baseLock,
+        headLock,
+      });
+      impact = analyzeRepositoryImpact({
+        root: repositoryRoot,
+        updates: analysis.updates,
+        packageJson: basePackage,
+        lock: baseLock,
+      });
+    } catch {
+      log("Repository impact scan unavailable; continuing with the dependency table only.");
+    }
+  }
   const result = evaluatePullRequest({
     pull,
     files,
-    basePackage: parseManifest(basePackageText, "base package.json"),
-    headPackage: parseManifest(headPackageText, "head package.json"),
-    baseLock: parseManifest(baseLockText, "base package-lock.json"),
-    headLock: parseManifest(headLockText, "head package-lock.json"),
+    basePackage,
+    headPackage,
+    baseLock,
+    headLock,
+    impact,
     openCodeReview,
     autoMergeMode: mode,
   });
@@ -929,6 +1017,7 @@ async function main() {
     token,
     dryRun: args.dryRun,
     apiUrl: args.apiUrl,
+    repositoryRoot: process.cwd(),
     openCodeReview: readReviewFile(args.reviewFile),
     autoMergeMode: args.autoMergeMode,
   });
