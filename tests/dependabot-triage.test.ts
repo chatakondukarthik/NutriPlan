@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -397,6 +397,53 @@ describe("Dependabot policy evaluation", () => {
     }
   });
 
+  it("renders deterministic impact evidence and sanitizes scan text", () => {
+    const result = evaluate({
+      impact: [
+        {
+          name: "@acme/plugin",
+          scope: "development",
+          typePackage: false,
+          scripts: [],
+          references: [
+            {
+              path: "vitest.config.ts",
+              line: 2,
+              area: "project config",
+              snippet: 'import react from "@acme/plugin";',
+            },
+          ],
+          referenceCount: 1,
+          areas: [{ area: "project config", count: 1 }],
+          appSourceCount: 0,
+        },
+        {
+          name: "compiler",
+          scope: "development",
+          typePackage: false,
+          scripts: [{ name: "typecheck", command: "compiler --noEmit <script>" }],
+          references: [],
+          referenceCount: 0,
+          areas: [],
+          appSourceCount: 0,
+        },
+      ],
+    });
+    expect(result.comment).toContain("**Impact scan (static usage at base commit)**");
+    expect(result.comment).toContain(
+      "All direct updates are development dependencies (no direct production dependency changed).",
+    );
+    expect(result.comment).toContain(
+      "npm scripts invoking it: `typecheck` (`compiler --noEmit script`)",
+    );
+    expect(result.comment).toContain(
+      '`vitest.config.ts:2` (`import react from "@acme/plugin";`)',
+    );
+    expect(result.comment).toContain("no app-source references");
+    expect(result.comment).not.toContain("<script>");
+    expect(evaluate().comment).not.toContain("Impact scan");
+  });
+
   it("renders optional OpenCode text as escaped, bounded, untrusted advisory", () => {
     const review = `<!-- ${COMMENT_MARKER} -->\n<script>alert(1)</script>\nCheck the release notes.`;
     const result = evaluate({
@@ -616,6 +663,48 @@ describe("Dependabot triage API flow", () => {
     expect(logs.join("\n")).toContain(COMMENT_MARKER);
     expect(logs.join("\n")).toContain("Dry run: risk=medium; planned auto-merge action=none.");
     expect(methods.every((method) => method === "GET")).toBe(true);
+  });
+
+  it("includes the repository impact scan in dry-run comments", async () => {
+    const fixture = makeFixture();
+    const root = mkdtempSync(join(tmpdir(), "nutriplan-triage-impact-"));
+    mkdirSync(join(root, "src"), { recursive: true });
+    const importLine = ["import", "Link", "from", '"next/link";'].join(" ");
+    writeFileSync(join(root, "src", "page.tsx"), `${importLine}\n`);
+    const fakeFetch = async (url: string) => {
+      const path = url.replace("https://api.github.test", "");
+      if (path === "/repos/owner/repo/pulls/42") return jsonResponse(pullForApi(fixture));
+      if (path.startsWith("/repos/owner/repo/pulls/42/files"))
+        return jsonResponse(fixture.files);
+      if (path.startsWith("/repos/owner/repo/contents/package.json?ref=base-sha"))
+        return rawResponse(JSON.stringify(fixture.basePackage));
+      if (path.startsWith("/repos/owner/repo/contents/package.json?ref=head-sha"))
+        return rawResponse(JSON.stringify(fixture.headPackage));
+      if (path.startsWith("/repos/owner/repo/contents/package-lock.json?ref=base-sha"))
+        return rawResponse(JSON.stringify(fixture.baseLock));
+      if (path.startsWith("/repos/owner/repo/contents/package-lock.json?ref=head-sha"))
+        return rawResponse(JSON.stringify(fixture.headLock));
+      throw new Error(`Unexpected request: ${path}`);
+    };
+    const logs: string[] = [];
+    try {
+      await runTriage({
+        repo: "owner/repo",
+        number: 42,
+        token: "test-token",
+        dryRun: true,
+        fetchImpl: fakeFetch as unknown as typeof fetch,
+        apiUrl: "https://api.github.test",
+        repositoryRoot: root,
+        log: (message: string) => logs.push(message),
+      });
+      const output = logs.join("\n");
+      expect(output).toContain("**Impact scan (static usage at base commit)**");
+      expect(output).toContain(`\`src/page.tsx:1\` (\`${importLine}\`)`);
+      expect(output).toContain("Production dependencies changed: `motion`, `next`.");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("skips non-Dependabot pull requests before reading files or writing", async () => {

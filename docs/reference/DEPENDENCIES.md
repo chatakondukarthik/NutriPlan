@@ -70,6 +70,17 @@ only comments, labels and writes an auto-merge action output. GitHub's required
 checks and owner review still gate every merge; a clean tier means the diff
 matches the shape, it does not assert that CI passed.
 
+The triage job also scans the trusted base checkout (static text reads only;
+it never executes PR code) to explain what each direct update can affect. It
+looks for import/config references to each package and for npm scripts that
+invoke the package's binary, then groups hits by area (app source, tests,
+project config, CI workflows, scripts). The comment includes an **Impact scan
+(static usage at base commit)** section that calls out development-only versus
+production dependency changes and names the files, scripts and areas found.
+The scan is bounded in file count and file size, skips symlinks and generated
+directories, and is skipped gracefully if the checkout is unavailable so the
+policy comment still posts.
+
 ### Optional auto-merge
 
 Auto-merge is off by default. The owner can opt in for low-risk updates:
@@ -128,6 +139,12 @@ Google Cloud project, not per API key, so extra keys do not add quota. The
 workflow passes only the selected provider's key to the CLI and strips the
 others and the GitHub token before it starts; an old `OPENCODE_API_KEY` can
 remain when `OPENCODE_MODEL` selects `google/...`.
+
+The prompt also receives the deterministic repository usage evidence and the
+Dependabot release notes from the PR body. The model is asked to name concrete
+**Affected areas**, **Review focus** and **Verification** grounded in that
+evidence, without asking follow-up questions; the deterministic impact scan
+still appears in the policy comment when no model key is configured.
 
 OpenCode runs in a fresh temporary directory with provider tools denied,
 treats the PR body as untrusted data, and its escaped, bounded output is

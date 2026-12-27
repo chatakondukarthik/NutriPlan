@@ -73,15 +73,19 @@ is stripped when `google/...` is selected. With no matching key, that step
 skips cleanly; the deterministic policy comment and labels still run with the
 workflow's built-in token. The advisory is optional and non-gating: rate-limit
 (`HTTP 429`), overload and timeout failures are retried up to three attempts
-total with 15s and 45s waits; if the CLI cannot start or the final attempt
-still fails, the step logs a bounded, sanitized reason and the deterministic
-comment still posts. Auth and invalid-model errors fail without retry. Free
-OpenCode models are tied to an interactive account connection and may return
-`HTTP 429` from a runner API key; use your own provider key for automation.
-Gemini rate limits apply per Google Cloud project, not per API key. After
-adding a secret or changing `OPENCODE_MODEL`, trigger a new Dependabot PR event
-(for example `@dependabot rebase`) so an existing PR picks it up. Do not add
-any other secrets for automation.
+total with 15s and 45s waits; auth and invalid-model errors fail without retry.
+If the CLI cannot start or the final attempt still fails, the step logs a
+bounded, sanitized reason and the deterministic comment still posts. The
+deterministic comment always includes the static base-checkout impact scan
+(affected scripts, config/source areas and production/development scope); the
+advisory adds release-note-aware Affected areas, Review focus and Verification
+when a working model is configured. Free OpenCode models are tied to an
+interactive account connection and may return `HTTP 429` from a runner API key;
+use your own provider key for automation. Gemini rate limits apply per Google
+Cloud project, not per API key. After adding a secret or changing
+`OPENCODE_MODEL`, trigger a new Dependabot PR event (for example
+`@dependabot rebase`) so an existing PR picks it up. Do not add any other
+secrets for automation.
 
 ## Verify from the command line
 
@@ -129,7 +133,7 @@ If a second maintainer joins, set the required approval count to 1 and enable
 |---|---|
 | `.github/workflows/ci.yml` | Typecheck, Vitest, static export, Playwright (Chromium + WebKit) |
 | `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes |
-| `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
+| `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, base-checkout impact scan, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
 
 ## If a secret is found
 
