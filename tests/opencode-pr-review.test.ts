@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_OPENCODE_MODEL,
+  DEFAULT_RETRY_DELAYS_MS,
   PROVIDER_API_KEY_ENV,
   apiKeyEnvForModel,
   buildOpenCodeConfig,
@@ -228,6 +229,14 @@ describe("OpenCode advisory review", () => {
     expect(parseOpenCodeError(JSON.stringify({ type: "error", error: { status: 99 } }))).toBe(
       "error",
     );
+    expect(
+      parseOpenCodeError(
+        JSON.stringify({
+          type: "error",
+          error: { name: "APIError", data: { statusCode: 503, message: "Overloaded" } },
+        }),
+      ),
+    ).toBe("APIError (HTTP 503): Overloaded");
   });
 
   it("runs the model in an isolated temp directory with no GitHub token and cleans up", () => {
@@ -354,6 +363,7 @@ describe("OpenCode advisory review", () => {
       prompt: "x",
       apiKey: "test-key",
       spawn: spawnStub(() => ({ status: null, stdout: "", error: { code: "ETIMEDOUT" } })),
+      retryDelaysMs: [],
     });
     expect(timeout.reason).toMatch(/timed out/);
   });
@@ -368,6 +378,7 @@ describe("OpenCode advisory review", () => {
         prompt: "x",
         apiKey: "test-key",
         spawn: spawnStub(() => ({ status: 1, stdout: errorEvent })),
+        retryDelaysMs: [],
       }),
     ).toEqual({
       ok: false,
@@ -379,12 +390,159 @@ describe("OpenCode advisory review", () => {
         prompt: "x",
         apiKey: "test-key",
         spawn: spawnStub(() => ({ status: 0, stdout: errorEvent })),
+        retryDelaysMs: [],
       }),
     ).toEqual({
       ok: false,
       reason:
         "OpenCode returned no advisory text: provider.free-limit (HTTP 429): Free usage limit reached.",
     });
+  });
+
+  it("retries rate-limit and transient failures with backoff, then succeeds", () => {
+    const responses = [
+      {
+        status: 1,
+        stdout: `${JSON.stringify({
+          type: "error",
+          error: { type: "provider.rate-limit", status: 429, message: "Resource exhausted." },
+        })}\n`,
+      },
+      {
+        status: 1,
+        stdout: `${JSON.stringify({
+          type: "error",
+          error: { type: "provider.unavailable", status: 503, message: "Service unavailable." },
+        })}\n`,
+      },
+      {
+        status: 0,
+        stdout: `${JSON.stringify({ type: "text", part: { text: "Recovered." } })}\n`,
+      },
+    ];
+    let calls = 0;
+    const delays: number[] = [];
+    const logs: string[] = [];
+    const review = runOpenCodeReview({
+      prompt: "Review safely.",
+      apiKey: "test-key",
+      model: "google/gemini-flash-lite-latest",
+      spawn: spawnStub(() => responses[calls++]),
+      retryDelaysMs: [1000, 2000],
+      sleep: (ms: number) => {
+        delays.push(ms);
+      },
+      log: (line: string) => {
+        logs.push(line);
+      },
+    });
+
+    expect(review).toEqual({ ok: true, text: "Recovered." });
+    expect(calls).toBe(3);
+    expect(delays).toEqual([1000, 2000]);
+    expect(logs).toHaveLength(2);
+    expect(logs[0]).toContain("attempt 1/3");
+    expect(logs[0]).toContain("provider.rate-limit (HTTP 429)");
+    expect(logs[0]).toContain("retrying in 1s");
+    expect(logs[1]).toContain("attempt 2/3");
+    expect(logs[1]).toContain("provider.unavailable (HTTP 503)");
+    expect(logs[1]).toContain("retrying in 2s");
+  });
+
+  it("stops after the configured retry limit with the final sanitized reason", () => {
+    const errorEvent = `${JSON.stringify({
+      type: "error",
+      error: { type: "provider.free-limit", status: 429, message: "Free usage limit reached." },
+    })}\n`;
+    let calls = 0;
+    const delays: number[] = [];
+    const logs: string[] = [];
+    const review = runOpenCodeReview({
+      prompt: "Review safely.",
+      apiKey: "test-key",
+      spawn: spawnStub(() => {
+        calls += 1;
+        return { status: 1, stdout: errorEvent };
+      }),
+      sleep: (ms: number) => {
+        delays.push(ms);
+      },
+      log: (line: string) => {
+        logs.push(line);
+      },
+    });
+
+    expect(review).toEqual({
+      ok: false,
+      reason:
+        "OpenCode exited with status 1: provider.free-limit (HTTP 429): Free usage limit reached.",
+    });
+    expect(calls).toBe(DEFAULT_RETRY_DELAYS_MS.length + 1);
+    expect(delays).toEqual([...DEFAULT_RETRY_DELAYS_MS]);
+    expect(logs).toHaveLength(DEFAULT_RETRY_DELAYS_MS.length);
+    expect(logs[0]).toContain("retrying in 15s");
+    expect(logs[1]).toContain("retrying in 45s");
+  });
+
+  it("does not retry authentication or invalid-model failures", () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const logs: string[] = [];
+    const review = runOpenCodeReview({
+      prompt: "Review safely.",
+      apiKey: "test-key",
+      model: "google/gemini-flash-lite-latest",
+      spawn: spawnStub(() => {
+        calls += 1;
+        return {
+          status: 1,
+          stdout: `${JSON.stringify({
+            type: "error",
+            error: { type: "provider.auth", status: 401, message: "Invalid API key." },
+          })}\n`,
+        };
+      }),
+      retryDelaysMs: [1000, 2000],
+      sleep: (ms: number) => {
+        delays.push(ms);
+      },
+      log: (line: string) => {
+        logs.push(line);
+      },
+    });
+
+    expect(calls).toBe(1);
+    expect(delays).toEqual([]);
+    expect(logs).toEqual([]);
+    expect(review).toEqual({
+      ok: false,
+      reason: "OpenCode exited with status 1: provider.auth (HTTP 401): Invalid API key.",
+    });
+  });
+
+  it("retries a timed-out model call before succeeding", () => {
+    let calls = 0;
+    const delays: number[] = [];
+    const review = runOpenCodeReview({
+      prompt: "Review safely.",
+      apiKey: "test-key",
+      spawn: spawnStub(() => {
+        calls += 1;
+        if (calls === 1) return { status: null, stdout: "", error: { code: "ETIMEDOUT" } };
+        return {
+          status: 0,
+          stdout: `${JSON.stringify({ type: "text", part: { text: "After timeout." } })}\n`,
+        };
+      }),
+      retryDelaysMs: [500],
+      sleep: (ms: number) => {
+        delays.push(ms);
+      },
+    });
+
+    expect(review).toEqual({ ok: true, text: "After timeout." });
+    expect(calls).toBe(2);
+    expect(delays).toEqual([500]);
   });
 
   it("writes the advisory file only after a successful review", async () => {
@@ -556,6 +714,7 @@ describe("OpenCode advisory review", () => {
             },
           })}\n`,
         })),
+        retryDelaysMs: [],
         log: (line: string) => {
           logs.push(line);
         },
@@ -569,6 +728,62 @@ describe("OpenCode advisory review", () => {
       expect(logs[0]).toContain("OpenCode advisory review not available");
       expect(logs[0]).toContain("provider.free-limit (HTTP 429): Free usage limit reached.");
       expect(existsSync(output)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("retries an advisory run and logs rate-limit recovery", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nutriplan-opencode-test-"));
+    const output = join(dir, "review.md");
+    const logs: string[] = [];
+    const delays: number[] = [];
+    let calls = 0;
+
+    try {
+      const review = await runAdvisoryReview({
+        repo: "owner/repo",
+        number: 42,
+        token: "test-token",
+        outputPath: output,
+        fetchImpl: makeTriageFetch(),
+        apiUrl: "https://api.github.test",
+        apiKey: "test-key",
+        model: "google/gemini-flash-lite-latest",
+        binary: "opencode",
+        spawn: spawnStub(() => {
+          calls += 1;
+          if (calls === 1) {
+            return {
+              status: 1,
+              stdout: `${JSON.stringify({
+                type: "error",
+                error: { type: "provider.rate-limit", status: 429, message: "Too many requests." },
+              })}\n`,
+            };
+          }
+          return {
+            status: 0,
+            stdout: `${JSON.stringify({ type: "text", part: { text: "Recovered advisory." } })}\n`,
+          };
+        }),
+        retryDelaysMs: [1000],
+        sleep: (ms: number) => {
+          delays.push(ms);
+        },
+        log: (line: string) => {
+          logs.push(line);
+        },
+      });
+
+      expect(review).toEqual({ ok: true, text: "Recovered advisory." });
+      expect(calls).toBe(2);
+      expect(delays).toEqual([1000]);
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).toContain("attempt 1/2");
+      expect(logs[0]).toContain("provider.rate-limit (HTTP 429)");
+      expect(logs[1]).toContain("OpenCode advisory review ready");
+      expect(readFileSync(output, "utf8")).toBe("Recovered advisory.\n");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

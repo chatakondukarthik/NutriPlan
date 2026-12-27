@@ -7,8 +7,9 @@
  * for opencode/...). OpenCode gets a compact prompt built from public PR
  * metadata and manifest changes, runs in a fresh temporary directory with every
  * tool permission denied, and its output is written as untrusted advisory text
- * for the deterministic triage comment. It never posts, approves, merges or has
- * access to the GitHub token.
+ * for the deterministic triage comment. Rate-limit, overload and timeout
+ * failures are retried with bounded backoff before reporting failure. It never
+ * posts, approves, merges or has access to the GitHub token.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,6 +51,12 @@ export const PROVIDER_API_KEY_ENV = Object.freeze({
 
 const BODY_PROMPT_LIMIT = 6000;
 const REVIEW_OUTPUT_LIMIT = 12000;
+export const DEFAULT_RETRY_DELAYS_MS = Object.freeze([15000, 45000]);
+
+function sleepSync(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 120000));
+}
 
 export function parseModelSelector(model = DEFAULT_OPENCODE_MODEL) {
   const value = String(model ?? "").trim();
@@ -136,7 +143,7 @@ function cleanErrorText(value, maxLength) {
     .slice(0, maxLength);
 }
 
-export function parseOpenCodeError(stdout) {
+function openCodeErrorInfo(stdout) {
   for (const line of String(stdout ?? "").split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed.startsWith("{")) continue;
@@ -144,18 +151,64 @@ export function parseOpenCodeError(stdout) {
       const event = JSON.parse(trimmed);
       if (event?.type !== "error") continue;
       const error = event.error ?? {};
-      const type = cleanErrorText(error.type, 80) || "error";
+      const rawStatus = error.status ?? error.statusCode ?? error.data?.status ?? error.data?.statusCode;
       const status =
-        Number.isInteger(error.status) && error.status >= 100 && error.status < 600
-          ? ` (HTTP ${error.status})`
-          : "";
-      const message = cleanErrorText(error.message, 200);
-      return message ? `${type}${status}: ${message}` : `${type}${status}`;
+        Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus < 600 ? rawStatus : null;
+      const rawType =
+        typeof error.type === "string"
+          ? error.type
+          : typeof error.name === "string"
+            ? error.name
+            : "";
+      const rawMessage =
+        typeof error.message === "string"
+          ? error.message
+          : typeof error.data?.message === "string"
+            ? error.data.message
+            : "";
+      return {
+        type: cleanErrorText(rawType, 80) || "error",
+        status,
+        message: cleanErrorText(rawMessage, 200),
+      };
     } catch {
       // Non-JSON log lines are ignored; only structured error events are read.
     }
   }
-  return "";
+  return null;
+}
+
+export function parseOpenCodeError(stdout) {
+  const info = openCodeErrorInfo(stdout);
+  if (!info) return "";
+  const status = info.status === null ? "" : ` (HTTP ${info.status})`;
+  return info.message
+    ? `${info.type}${status}: ${info.message}`
+    : `${info.type}${status}`;
+}
+
+function isRetryableOpenCodeFailure(result) {
+  const info = openCodeErrorInfo(result?.stdout);
+  if (
+    info?.status === 408 ||
+    info?.status === 429 ||
+    (info?.status !== null &&
+      info?.status !== undefined &&
+      info.status >= 500 &&
+      info.status <= 599)
+  ) {
+    return true;
+  }
+  const fallback = info
+    ? `${info.type} ${info.message}`
+    : String(result?.stderr ?? "").slice(0, 4000);
+  if (!fallback.trim()) return false;
+  return (
+    /\b(?:408|429|500|502|503|504|529)\b/.test(fallback) ||
+    /\b(?:rate[\s._-]?limit|free[\s._-]?limit|usage limit|quota|resource[\s._-]?exhausted|too many requests|overload(?:ed)?|temporar(?:y|ily)|timeout|timed out|econnreset|etimedout|socket hang up|service unavailable)\b/i.test(
+      fallback,
+    )
+  );
 }
 
 export function parseOpenCodeOutput(stdout) {
@@ -187,6 +240,9 @@ export function runOpenCodeReview({
   binary = "opencode",
   spawn = spawnSync,
   timeoutMs = 120000,
+  retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
+  sleep = sleepSync,
+  log = (/** @type {string} */ _line) => {},
 }) {
   const selectedModel = String(model || DEFAULT_OPENCODE_MODEL).trim();
   const provider = providerForModel(selectedModel);
@@ -224,43 +280,69 @@ export function runOpenCodeReview({
     delete env.GH_TOKEN;
     env[keyEnv] = apiKey;
 
-    const result = spawn(
-      binary,
-      ["run", "--standalone", "--agent", "dependency-review", "--format", "json", prompt],
-      {
+    const retryDelays = Array.isArray(retryDelaysMs)
+      ? retryDelaysMs.map((delay) => (Number.isFinite(delay) && delay > 0 ? delay : 0))
+      : [];
+    const maxAttempts = retryDelays.length + 1;
+    const args = [
+      "run",
+      "--standalone",
+      "--agent",
+      "dependency-review",
+      "--format",
+      "json",
+      prompt,
+    ];
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const result = spawn(binary, args, {
         cwd: directory,
         env,
         encoding: "utf8",
         timeout: timeoutMs,
         maxBuffer: 4 * 1024 * 1024,
-      },
-    );
+      });
 
-    if (result?.error) {
-      return {
-        ok: false,
-        reason: result.error.code === "ETIMEDOUT" ? "OpenCode timed out" : "OpenCode could not start",
-      };
+      let outcome;
+      if (result?.error) {
+        const reason =
+          result.error.code === "ETIMEDOUT" ? "OpenCode timed out" : "OpenCode could not start";
+        outcome = {
+          reason,
+          retryable: result.error.code === "ETIMEDOUT" || result.error.code === "EAGAIN",
+        };
+      } else if (result?.status !== 0) {
+        const status = result?.status ?? "unknown";
+        const detail = parseOpenCodeError(result?.stdout);
+        outcome = {
+          reason: detail
+            ? `OpenCode exited with status ${status}: ${detail}`
+            : `OpenCode exited with status ${status}`,
+          retryable: isRetryableOpenCodeFailure(result),
+        };
+      } else {
+        const text = parseOpenCodeOutput(result?.stdout).slice(0, REVIEW_OUTPUT_LIMIT).trim();
+        if (text) return { ok: true, text };
+        const detail = parseOpenCodeError(result?.stdout);
+        outcome = {
+          reason: detail
+            ? `OpenCode returned no advisory text: ${detail}`
+            : "OpenCode returned no advisory text",
+          retryable: isRetryableOpenCodeFailure(result),
+        };
+      }
+
+      const delay = retryDelays[attempt - 1] ?? 0;
+      if (outcome.retryable && attempt < maxAttempts) {
+        log(
+          `OpenCode advisory attempt ${attempt}/${maxAttempts} failed (${outcome.reason}); retrying in ${Math.ceil(delay / 1000)}s.`,
+        );
+        sleep(delay);
+        continue;
+      }
+      return { ok: false, reason: outcome.reason };
     }
-    if (result?.status !== 0) {
-      const status = result?.status ?? "unknown";
-      const detail = parseOpenCodeError(result?.stdout);
-      return {
-        ok: false,
-        reason: detail ? `OpenCode exited with status ${status}: ${detail}` : `OpenCode exited with status ${status}`,
-      };
-    }
-    const text = parseOpenCodeOutput(result?.stdout).slice(0, REVIEW_OUTPUT_LIMIT).trim();
-    if (!text) {
-      const detail = parseOpenCodeError(result?.stdout);
-      return {
-        ok: false,
-        reason: detail
-          ? `OpenCode returned no advisory text: ${detail}`
-          : "OpenCode returned no advisory text",
-      };
-    }
-    return { ok: true, text };
+    return { ok: false, reason: "OpenCode advisory failed" };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -278,6 +360,8 @@ export async function runAdvisoryReview({
   apiKey = "",
   binary = process.env.OPENCODE_BIN || "opencode",
   spawn = spawnSync,
+  retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
+  sleep = sleepSync,
   log = console.log,
 }) {
   if (!repo || !number) throw new Error("Both a repository (owner/name) and PR number are required.");
@@ -326,6 +410,9 @@ export async function runAdvisoryReview({
     model: selectedModel,
     binary,
     spawn,
+    retryDelaysMs,
+    sleep,
+    log,
   });
   if (!review.ok) {
     log(`OpenCode advisory review not available: ${review.reason}.`);
