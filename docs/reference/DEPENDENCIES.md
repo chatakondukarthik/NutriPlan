@@ -119,18 +119,26 @@ as a Dependabot secret under **Settings → Secrets and variables → Dependabot
 `BASETEN_API_KEY` for `baseten/...`, `MINIMAX_API_KEY` for `minimax/...`,
 `MOONSHOT_API_KEY` for `moonshotai/...`, `VENICE_API_KEY` for `venice/...` and
 `COHERE_API_KEY` for `cohere/...`. For example,
-`OPENCODE_MODEL=google/gemini-flash-latest` with the `GEMINI_API_KEY`
-Dependabot secret reviews with Google Gemini, and
-`openrouter/<provider>/<model>` with `OPENROUTER_API_KEY` reaches the models
-that gateway offers. The workflow passes only the selected provider's key to
-the CLI and strips the others and the GitHub token before it starts.
+`OPENCODE_MODEL=google/gemini-flash-lite-latest` with the `GEMINI_API_KEY`
+Dependabot secret reviews with Google's Flash-Lite alias (pin a concrete
+`google/gemini-*` model from the OpenCode catalog if you prefer no alias
+movement), and `openrouter/<provider>/<model>` with `OPENROUTER_API_KEY`
+reaches the models that gateway offers. Gemini API rate limits apply per
+Google Cloud project, not per API key, so extra keys do not add quota. The
+workflow passes only the selected provider's key to the CLI and strips the
+others and the GitHub token before it starts; an old `OPENCODE_API_KEY` can
+remain when `OPENCODE_MODEL` selects `google/...`.
 
 OpenCode runs in a fresh temporary directory with provider tools denied,
 treats the PR body as untrusted data, and its escaped, bounded output is
-labelled untrusted AI-generated text. If the matching key is missing, the
-model selector or provider is unsupported, or the call fails, the deterministic
-comment is still posted; handled failures exit 0 after logging a bounded,
-sanitized reason from OpenCode's structured error event (for example
+labelled untrusted AI-generated text. Rate-limit (`HTTP 429`), overload/server
+(`5xx`) and timeout failures are retried up to three attempts total, waiting
+15 seconds and then 45 seconds between attempts; authentication and
+invalid-model errors fail without retry. Each retry logs a bounded, sanitized
+reason. If the matching key is missing, the model selector or provider is
+unsupported, or the call still fails after any allowed retries, the
+deterministic comment is still posted; handled failures exit 0 after logging a
+bounded, sanitized reason from OpenCode's structured error event (for example
 `provider.free-limit (HTTP 429)` when a free-model quota or rate limit is hit).
 Free OpenCode models such as `opencode/deepseek-v4.1-flash-free` are tied to an
 interactive OpenCode account connection and are quota-limited, so an API key on
