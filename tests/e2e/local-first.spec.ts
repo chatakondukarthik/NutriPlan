@@ -265,6 +265,40 @@ test("keeps AI and USDA keys in browser storage, not the database file", async (
   );
 });
 
+test("shows key setup help with official links and fills the USDA demo key", async ({ page }) => {
+  await openApp(page);
+  await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Try DEMO_KEY (no signup)" }).click();
+  const demoDialog = page.getByRole("dialog", {
+    name: "Try live USDA search without signing up",
+  });
+  await expect(demoDialog).toBeVisible();
+  await expect(demoDialog.getByRole("link", { name: /USDA API guide/ })).toHaveAttribute(
+    "href",
+    "https://fdc.nal.usda.gov/api-guide.html",
+  );
+  await demoDialog.getByRole("button", { name: "Use DEMO_KEY in key field" }).click();
+  await expect(demoDialog).toBeHidden();
+  await expect(page.getByLabel("USDA FoodData Central key")).toHaveValue("DEMO_KEY");
+
+  const aiPanel = page.locator("section", {
+    has: page.getByRole("heading", { name: "AI access" }),
+  });
+  await aiPanel.getByRole("button", { name: "OpenRouter key steps" }).click();
+  const openRouterDialog = page.getByRole("dialog", {
+    name: "Use OpenRouter with an OpenAI-compatible connection",
+  });
+  await expect(openRouterDialog).toBeVisible();
+  const keyLink = openRouterDialog.getByRole("link", { name: /OpenRouter — API keys/ });
+  await expect(keyLink).toHaveAttribute("href", "https://openrouter.ai/keys");
+  await expect(keyLink).toHaveAttribute("target", "_blank");
+  await openRouterDialog.getByRole("button", { name: "Close" }).click();
+  await expect(openRouterDialog).toBeHidden();
+});
+
 test("reading every page does not mark the file dirty", async ({ page }) => {
   await openApp(page);
   await createFile(page);

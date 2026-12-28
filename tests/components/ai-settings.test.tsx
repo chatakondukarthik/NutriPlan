@@ -128,6 +128,89 @@ describe("model list", () => {
   });
 });
 
+describe("key setup help", () => {
+  it("shows free key setup options even before AI is enabled", async () => {
+    const user = userEvent.setup();
+    render(<AiSettingsPanel status={{ ...status, enabled: false }} config={config} />);
+
+    expect(screen.getByRole("button", { name: "OpenRouter key steps" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "OpenRouter key steps" }));
+    expect(
+      screen.getByRole("dialog", { name: "Use OpenRouter with an OpenAI-compatible connection" }),
+    ).toBeInTheDocument();
+  });
+
+  it("explains the Gemini key path with the official AI Studio link", async () => {
+    const user = userEvent.setup();
+    render(<AiSettingsPanel status={status} config={config} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Google Gemini (AI Studio) key steps" }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Get a free Gemini key from Google AI Studio",
+    });
+    expect(dialog).toHaveTextContent("Google Gemini");
+    expect(dialog).toHaveTextContent("gemini-flash-latest");
+    expect(dialog).toHaveTextContent(/free/i);
+    const link = screen.getByRole("link", {
+      name: /Google AI Studio — create an API key/,
+    });
+    expect(link).toHaveAttribute("href", "https://aistudio.google.com/apikey");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+  });
+
+  it("points OpenRouter users to the OpenAI-compatible provider and base URL", async () => {
+    const user = userEvent.setup();
+    render(<AiSettingsPanel status={status} config={config} />);
+
+    await user.click(screen.getByRole("button", { name: "OpenRouter key steps" }));
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Use OpenRouter with an OpenAI-compatible connection",
+    });
+    expect(dialog).toHaveTextContent("OpenAI-compatible");
+    expect(dialog).toHaveTextContent("https://openrouter.ai/api/v1");
+    expect(dialog).toHaveTextContent(":free");
+    expect(screen.getByRole("link", { name: /OpenRouter — API keys/ })).toHaveAttribute(
+      "href",
+      "https://openrouter.ai/keys",
+    );
+    expect(screen.getByRole("link", { name: /OpenRouter — models and IDs/ })).toHaveAttribute(
+      "href",
+      "https://openrouter.ai/models",
+    );
+  });
+
+  it("explains GroqCloud (not xAI Grok), closes on Escape and restores focus", async () => {
+    const user = userEvent.setup();
+    render(<AiSettingsPanel status={status} config={config} />);
+
+    const opener = screen.getByRole("button", { name: "GroqCloud key steps" });
+    await user.click(opener);
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Use GroqCloud with an OpenAI-compatible connection",
+    });
+    expect(dialog).toHaveTextContent(/not xAI's Grok/);
+    expect(dialog).toHaveTextContent("https://api.groq.com/openai/v1");
+    expect(screen.getByRole("link", { name: /GroqCloud — API keys/ })).toHaveAttribute(
+      "href",
+      "https://console.groq.com/keys",
+    );
+    expect(screen.getByRole("link", { name: /GroqCloud — model IDs/ })).toHaveAttribute(
+      "href",
+      "https://console.groq.com/docs/models",
+    );
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+});
+
 describe("test primary", () => {
   it("tests the values currently in the form", async () => {
     vi.mocked(testAiConnectionAction).mockResolvedValue({ ok: true, latencyMs: 12 });

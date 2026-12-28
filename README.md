@@ -126,9 +126,11 @@ preview and troubleshooting.
   a lean-mass equation and gentle/steady/fast pace.
 - Switch light/dark/system, four accents and motion; the choice is stored in
   this browser and applied before paint.
-- Use your own AI keys and your own USDA FoodData Central key from Settings.
-  Calls go directly from your browser to the provider; keys stay in this
-  browser's localStorage and are not exported in the SQLite file.
+- Use your own AI keys and your own USDA FoodData Central key from Settings,
+  with pop-up setup steps for Google Gemini, OpenRouter, GroqCloud, and USDA's
+  no-signup demo or personal key. Calls go directly from your browser to the
+  provider; keys stay in this browser's localStorage and are not exported in
+  the SQLite file.
 - Recover unsaved edits after a reload; Save actions stay disabled while the
   file is clean.
 - Install as a web app where the browser supports it.
@@ -140,8 +142,9 @@ preview and troubleshooting.
 - No in-place saving outside Chromium desktop. Other browsers download a new
   copy that you replace yourself.
 - No archive ZIP. The SQLite file is the archive.
-- Live USDA search needs your own key. The bundled starter pack is intentionally
-  small and does not cover every food.
+- Live USDA search needs a key (USDA's no-signup `DEMO_KEY` or a free personal
+  key). The bundled starter pack is intentionally small and does not cover every
+  food.
 - AI features need your own provider key. There is no shared key and no proxy.
 - Logging what was actually eaten against the plan is still future work.
 

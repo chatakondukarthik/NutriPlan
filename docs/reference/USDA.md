@@ -167,11 +167,19 @@ caller.
 - Endpoint: `https://api.nal.usda.gov/fdc/v1/foods/search` (search) and
   `https://api.nal.usda.gov/fdc/v1/food/{fdcId}` (detail). The app caps
   response size (5 MB) and times out at 10 s.
-- Key: free from <https://fdc.nal.usda.gov/api-key-signup.html>, entered in
-  **Settings → Data sources**. It is stored in this browser's `localStorage`
-  (`nutriplan.usdaKey`), never in the SQLite file. There is no shared or
-  **DEMO_KEY** fallback: a lookup without a key fails with a message pointing
-  to Data sources.
+- Key: entered in **Settings → Data sources**, which offers two visible paths
+  with pop-up steps and official links:
+  - **DEMO_KEY** (no signup) — USDA's public demo key for exploring the API.
+    USDA documents limits of 30 requests per IP address per hour and 50 per IP
+    address per day. The user enters the literal `DEMO_KEY` (or uses the
+    dialog's fill button) and presses **Save key**.
+  - **Free personal key** — signup at
+    <https://fdc.nal.usda.gov/api-key-signup.html>; the default limit is 1,000
+    requests per IP address per hour.
+  The saved key is stored in this browser's `localStorage`
+  (`nutriplan.usdaKey`), never in the SQLite file. NutriPlan ships no shared
+  key and never falls back to **DEMO_KEY** automatically: a lookup without any
+  saved key fails with a message pointing to Data sources.
 - The app also rate-limits inbound search/import calls (`rate-limit.ts`).
 
 **Failure is visible, never silent.** Any USDA HTTP error (`UsdaHttpError`)

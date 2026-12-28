@@ -3,7 +3,8 @@
  *
  * Requests go straight from the browser to USDA. The key is stored in
  * `localStorage` and never written into the database, so a shared or exported
- * `.sqlite` file carries no credential. A key is free from
+ * `.sqlite` file carries no credential. Settings explains USDA's no-signup
+ * `DEMO_KEY` and links a free personal key from
  * <https://fdc.nal.usda.gov/api-key-signup.html>.
  */
 
@@ -46,7 +47,7 @@ export function requireUsdaKey(): string {
   const key = getUsdaKey();
   if (!key) {
     throw new Error(
-      "Add your own USDA FoodData Central API key in Settings → Data sources. A free key takes a minute to create.",
+      "Add a USDA FoodData Central key in Settings → Data sources — try DEMO_KEY for a quick start or create a free personal key.",
     );
   }
   return key;
