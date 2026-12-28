@@ -413,8 +413,12 @@ test("key help is a viewport sheet on phones, a centred dialog on desktop, and n
     expect(info.overlay.scrollHeight).toBeLessThanOrEqual(info.overlay.clientHeight + 1);
 
     // Opening the pop-up neither jumps the page nor lets it scroll behind.
-    expect(info.appScrollTop).toBe(before.app);
-    expect(info.winScrollY).toBe(before.win);
+    // Allow one pixel of browser rounding: WebKit on Linux can nudge an inner
+    // scroller by 1px when scroll anchoring reflows after a classic
+    // scrollbar disappears under overflow: hidden. The reported bug moved the
+    // page by hundreds of pixels, so any real drift still fails here.
+    expect(Math.abs(info.appScrollTop - before.app)).toBeLessThanOrEqual(1);
+    expect(Math.abs(info.winScrollY - before.win)).toBeLessThanOrEqual(1);
     expect(info.appOverflowInline).toBe("hidden");
     expect(info.htmlOverflowInline).toBe("hidden");
     expect(info.bodyOverflowInline).toBe("hidden");
@@ -444,7 +448,7 @@ test("key help is a viewport sheet on phones, a centred dialog on desktop, and n
         };
       });
       expect(scrolled.body).toBeGreaterThan(0);
-      expect(scrolled.app).toBe(before.app);
+      expect(Math.abs(scrolled.app - before.app)).toBeLessThanOrEqual(1);
     } else {
       expect(info.handleDisplay).toBe("none");
       expect(info.panel.radiusBottomLeft).not.toBe("0px");
@@ -474,7 +478,8 @@ test("key help is a viewport sheet on phones, a centred dialog on desktop, and n
       app: document.getElementById("app-scroll")!.scrollTop,
       win: window.scrollY,
     }));
-    expect(after).toEqual(before);
+    expect(Math.abs(after.app - before.app)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.win - before.win)).toBeLessThanOrEqual(1);
   }
 });
 
