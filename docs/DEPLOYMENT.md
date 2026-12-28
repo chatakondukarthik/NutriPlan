@@ -182,8 +182,12 @@ static host is not a proxy and cannot observe the request. A different browser
 or a cleared site-data store loses the keys; the SQLite file still opens, but
 live calls need the key again.
 
-There is no shared/demo USDA key. Each user supplies their own. AI features are
-optional and disabled until a key is configured.
+Settings includes clickable key-setup pop-ups for Google Gemini (AI Studio),
+OpenRouter, GroqCloud, and both USDA paths. There is no shared key shipped or
+automatic `DEMO_KEY` fallback: each user supplies a key, either USDA's public
+`DEMO_KEY` (no signup, lower limits) or a free personal key. AI features are
+optional and disabled until a key is configured. Every AI and USDA call is
+listed in External call activity on the Settings page.
 
 ---
 

@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/modal";
 
 /**
  * Warns before leaving an editing surface with unsaved changes.
@@ -204,37 +209,32 @@ export function LeaveGuardDialog({
   onSaveAndLeave: () => void;
 }) {
   const saveRef = useRef<HTMLButtonElement>(null);
-  // Escape means "stay", and the hook also wraps Tab and restores the link
-  // that opened the guard. Keep only the deliberate focus on Save & leave.
-  const panelRef = useDialogFocus(open, onStay);
-
+  // Escape means "stay", and the shared modal also wraps Tab and restores the
+  // link that opened the guard. Keep only the deliberate focus on Save & leave.
   useEffect(() => {
     if (!open) return;
-    const frame = window.requestAnimationFrame(() => saveRef.current?.focus());
+    const frame = window.requestAnimationFrame(() =>
+      saveRef.current?.focus({ preventScroll: true }),
+    );
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-[2px]"
-      role="presentation"
-      onClick={onStay}
+    <Modal
+      open={open}
+      onClose={onStay}
+      labelledBy="leave-guard-title"
+      size="md"
+      overlayClassName="bg-ink/40 backdrop-blur-[2px]"
+      panelClassName="shadow-2xl"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="leave-guard-title"
-        tabIndex={-1}
-        className="w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-2xl outline-none"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <ModalHeader>
         <h2 id="leave-guard-title" className="text-sm font-semibold">
           {heading}
         </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">
+      </ModalHeader>
+      <ModalBody>
+        <p className="text-xs leading-relaxed text-muted">
           Your changes to this recipe workspace are not saved yet. You can save them now, discard
           them, or stay and keep editing.
         </p>
@@ -244,35 +244,35 @@ export function LeaveGuardDialog({
             {leaveError}
           </p>
         )}
+      </ModalBody>
 
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onDiscard}
-            disabled={busy}
-            className="rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink transition hover:bg-danger-soft/70 disabled:opacity-50"
-          >
-            Discard changes
-          </button>
-          <button
-            type="button"
-            onClick={onStay}
-            disabled={busy}
-            className="rounded-lg border border-line bg-bg px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-surface-2 disabled:opacity-50"
-          >
-            Stay and keep editing
-          </button>
-          <button
-            ref={saveRef}
-            type="button"
-            onClick={onSaveAndLeave}
-            disabled={busy}
-            className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong disabled:opacity-50"
-          >
-            {busy ? "Saving…" : "Save & leave"}
-          </button>
-        </div>
-      </div>
-    </div>
+      <ModalFooter className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDiscard}
+          disabled={busy}
+          className="min-h-10 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger-ink transition hover:bg-danger-soft/70 disabled:opacity-50 sm:min-h-0"
+        >
+          Discard changes
+        </button>
+        <button
+          type="button"
+          onClick={onStay}
+          disabled={busy}
+          className="min-h-10 rounded-lg border border-line bg-bg px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-surface-2 disabled:opacity-50 sm:min-h-0"
+        >
+          Stay and keep editing
+        </button>
+        <button
+          ref={saveRef}
+          type="button"
+          onClick={onSaveAndLeave}
+          disabled={busy}
+          className="min-h-10 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong disabled:opacity-50 sm:min-h-0"
+        >
+          {busy ? "Saving…" : "Save & leave"}
+        </button>
+      </ModalFooter>
+    </Modal>
   );
 }

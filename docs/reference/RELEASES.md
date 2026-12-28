@@ -16,7 +16,7 @@ travel inside the SQLite file.
 
 | Place | Reads from | What it shows |
 |---|---|---|
-| Footer | `APP_VERSION` | A quiet `v0.3.0` mark; click opens the newest note |
+| Footer | `APP_VERSION` | A quiet `v0.4.0` mark; click opens the newest note |
 | Settings → About this build | `APP_VERSION`, `LATEST_RELEASE` | The running version, its date, and two ways to read the note |
 | About → Release history | `RELEASES` | Every public release, newest first |
 | First-open dialog | `LATEST_RELEASE` | The newest note, once per browser |

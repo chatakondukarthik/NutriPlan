@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/modal";
 import { parseRecipeFragment } from "@/lib/recipe-fragment";
 
 /**
@@ -24,16 +29,15 @@ export function PasteFragmentDialog({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  // Focus trap, Tab wrap, Escape and opener restore are shared with the
-  // other modals; this component only owns the textarea's initial caret.
-  const panelRef = useDialogFocus(open, onClose);
 
   useEffect(() => {
     if (!open) return;
     setRaw("");
     setError(null);
     setNotice(null);
-    const frame = window.requestAnimationFrame(() => textareaRef.current?.focus());
+    const frame = window.requestAnimationFrame(() =>
+      textareaRef.current?.focus({ preventScroll: true }),
+    );
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
@@ -74,23 +78,14 @@ export function PasteFragmentDialog({
     }
   }, [raw, onInsert, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-[2px]"
-      role="presentation"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="paste-fragment-title"
+      size="lg"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="paste-fragment-title"
-        tabIndex={-1}
-        className="w-full max-w-lg rounded-2xl border border-line bg-surface p-5 shadow-2xl outline-none"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <ModalHeader>
         <div className="flex items-center justify-between gap-2">
           <h2 id="paste-fragment-title" className="text-sm font-semibold">
             Paste a recipe fragment
@@ -99,12 +94,15 @@ export function PasteFragmentDialog({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-muted transition hover:bg-ink/5 hover:text-ink"
+            className="grid h-9 w-9 place-items-center rounded-md text-muted transition hover:bg-ink/5 hover:text-ink"
           >
             ✕
           </button>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
+      </ModalHeader>
+
+      <ModalBody>
+        <p className="text-xs leading-relaxed text-muted">
           Copied blocks from any recipe work anywhere. Paste the JSON here and the blocks arrive
           as their own blocks — nothing about the original recipe is linked or changed.
         </p>
@@ -135,28 +133,30 @@ export function PasteFragmentDialog({
           </p>
         )}
         {notice && !error && <p className="mt-2 text-[11px] text-ink/50">{notice}</p>}
+      </ModalBody>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <ModalFooter className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={fillFromClipboard}
+          className="min-h-10 rounded-lg border border-line bg-bg px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-surface-2 sm:min-h-0"
+        >
+          Paste from clipboard
+        </button>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[10px] text-ink/35 sm:inline">
+            Ctrl/Cmd+Enter to insert
+          </span>
           <button
             type="button"
-            onClick={fillFromClipboard}
-            className="rounded-lg border border-line bg-bg px-3 py-2 text-xs font-medium text-ink/70 transition hover:bg-surface-2"
+            onClick={insert}
+            disabled={!raw.trim()}
+            className="min-h-10 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong disabled:opacity-50 sm:min-h-0"
           >
-            Paste from clipboard
+            Insert blocks
           </button>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] text-ink/35">Ctrl/Cmd+Enter to insert</span>
-            <button
-              type="button"
-              onClick={insert}
-              disabled={!raw.trim()}
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong disabled:opacity-50"
-            >
-              Insert blocks
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+      </ModalFooter>
+    </Modal>
   );
 }

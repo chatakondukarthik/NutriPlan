@@ -9,12 +9,19 @@ import {
   testProviderAction,
   listAiModelsAction,
 } from "@/app/actions";
+import { KeyGuideDialog } from "@/components/key-guide-dialog";
+import {
+  AI_KEY_GUIDES,
+  AI_KEY_GUIDE_OPTIONS,
+  OPENAI_COMPATIBLE_PROVIDER_LABEL,
+  type AiKeyGuideId,
+} from "@/components/ai-key-guides";
 
 const PROVIDERS = [
   { id: "gemini", label: "Google Gemini" },
   { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic Claude" },
-  { id: "openai-compatible", label: "OpenAI-compatible (Groq, Together, Ollama, …)" },
+  { id: "openai-compatible", label: OPENAI_COMPATIBLE_PROVIDER_LABEL },
 ];
 
 /** Plain-language headings for the error categories the actions return. */
@@ -96,6 +103,7 @@ export function AiSettingsPanel({ status, config }: Props) {
   const [errorCopied, setErrorCopied] = useState(false);
   const [models, setModels] = useState<{ id: string; label: string }[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [guide, setGuide] = useState<AiKeyGuideId | null>(null);
   const [pending, startTransition] = useTransition();
 
   const isCompatible = provider === "openai-compatible";
@@ -279,7 +287,34 @@ export function AiSettingsPanel({ status, config }: Props) {
         OpenAI-compatible endpoint. It stays in this browser&apos;s local storage — never in the
         SQLite file and never on a NutriPlan server. Prompts go only to the provider you choose.
         The key and daily limit are shared by every tab and person using this browser profile.
+        Every AI call is listed in External call activity on this page.
       </p>
+
+      <div className="mt-3 rounded-md border border-line bg-bg p-3">
+        <p className="text-xs font-medium">Need a key? Set up a free one</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+          Pick a provider for a short pop-up with steps, official links, and the exact fields to
+          enter in this form. Keys are created on the provider&apos;s site and stay in this
+          browser.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {AI_KEY_GUIDE_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setGuide(option.id)}
+              className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium hover:border-line-strong hover:bg-ink/5"
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <KeyGuideDialog
+        guide={guide ? AI_KEY_GUIDES[guide] : null}
+        onClose={() => setGuide(null)}
+      />
 
       <label className="mt-3 flex items-center gap-2 text-xs">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />

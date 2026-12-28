@@ -1,6 +1,10 @@
 "use client";
 
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+} from "@/components/modal";
 
 /**
  * The save checkpoint for a recipe with content changes.
@@ -28,28 +32,16 @@ export function VersionDialog({
   /** Pick the answer; the caller saves and closes. */
   onChoose: (mode: "new-version" | "replace-current") => void;
 }) {
-  // The hook already moves focus in, wraps Tab, closes on Escape and
-  // restores the opener. A second Escape listener would close twice.
-  const panelRef = useDialogFocus(open, onClose);
-
-  if (!open) return null;
   const isFirstSave = versionNo == null;
 
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-4 sm:items-center"
-      onClick={onClose}
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="version-dialog-title"
+      size="md"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="version-dialog-title"
-        tabIndex={-1}
-        className="w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-card outline-none"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <ModalBody>
         <p className="font-ledger text-[9px] uppercase tracking-[0.22em] text-accent">
           {isFirstSave ? "Save the recipe" : "Save changes"}
         </p>
@@ -94,14 +86,20 @@ export function VersionDialog({
             </span>
           </button>
         )}
+      </ModalBody>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <button type="button" onClick={onClose} className="text-[11px] font-medium text-muted underline-offset-2 hover:text-ink">
-            Keep editing
-          </button>
-          {versionLabel ? <p className="truncate text-[10px] text-ink/35">“{versionLabel}”</p> : null}
-        </div>
-      </div>
-    </div>
+      <ModalFooter className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-[11px] font-medium text-muted underline-offset-2 hover:text-ink"
+        >
+          Keep editing
+        </button>
+        {versionLabel ? (
+          <p className="truncate text-[10px] text-ink/35">“{versionLabel}”</p>
+        ) : null}
+      </ModalFooter>
+    </Modal>
   );
 }

@@ -155,6 +155,13 @@ test("shows release notes once per browser and keeps the version findable", asyn
 
   const dialog = page.getByRole("dialog", { name: /what's new in v/i });
   await expect(dialog).toBeVisible();
+  // Release notes use the same portal + scroll lock as every other dialog.
+  expect(await dialog.evaluate((el) => el.parentElement?.parentElement === document.body)).toBe(
+    true,
+  );
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById("app-scroll")?.style.overflow))
+    .toBe("hidden");
   await expect(
     dialog.getByRole("heading", { name: /what's new in v\d+\.\d+\.\d+/i }),
   ).toBeVisible();
@@ -165,6 +172,9 @@ test("shows release notes once per browser and keeps the version findable", asyn
 
   await page.getByRole("button", { name: /^got it$/i }).click();
   await expect(dialog).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById("app-scroll")?.style.overflow))
+    .toBe("");
 
   // The same browser, reopened on the same version, stays quiet.
   await page.reload();
@@ -263,6 +273,214 @@ test("keeps AI and USDA keys in browser storage, not the database file", async (
     "placeholder",
     /configured/,
   );
+});
+
+test("shows key setup help with official links and fills the USDA demo key", async ({ page }) => {
+  await openApp(page);
+  await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Try DEMO_KEY (no signup)" }).click();
+  const demoDialog = page.getByRole("dialog", {
+    name: "Try live USDA search without signing up",
+  });
+  await expect(demoDialog).toBeVisible();
+  await expect(demoDialog.getByRole("link", { name: /USDA API guide/ })).toHaveAttribute(
+    "href",
+    "https://fdc.nal.usda.gov/api-guide.html",
+  );
+  await demoDialog.getByRole("button", { name: "Use DEMO_KEY in key field" }).click();
+  await expect(demoDialog).toBeHidden();
+  await expect(page.getByLabel("USDA FoodData Central key")).toHaveValue("DEMO_KEY");
+
+  const aiPanel = page.locator("section", {
+    has: page.getByRole("heading", { name: "AI access" }),
+  });
+  await aiPanel.getByRole("button", { name: "OpenRouter key steps" }).click();
+  const openRouterDialog = page.getByRole("dialog", {
+    name: "Use OpenRouter with an OpenAI-compatible connection",
+  });
+  await expect(openRouterDialog).toBeVisible();
+  const keyLink = openRouterDialog.getByRole("link", { name: /OpenRouter — API keys/ });
+  await expect(keyLink).toHaveAttribute("href", "https://openrouter.ai/keys");
+  await expect(keyLink).toHaveAttribute("target", "_blank");
+  await openRouterDialog.getByRole("button", { name: "Close" }).click();
+  await expect(openRouterDialog).toBeHidden();
+});
+
+test("key help is a viewport sheet on phones, a centred dialog on desktop, and never moves the page", async ({
+  page,
+}) => {
+  await openApp(page);
+  await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  // Let webfonts and the page's entrance animations settle before recording
+  // scroll positions; either finishing after the click can trigger scroll
+  // anchoring above the trigger independently of the dialog.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const finite = document.getAnimations().filter((animation) => {
+      const timing = animation.effect?.getComputedTiming();
+      return timing?.endTime !== undefined && Number.isFinite(Number(timing.endTime));
+    });
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+  });
+
+  const aiPanel = page.locator("section", {
+    has: page.getByRole("heading", { name: "AI access" }),
+  });
+  const opener = aiPanel.getByRole("button", { name: "OpenRouter key steps" });
+
+  for (const viewport of [
+    { name: "phone", width: 390, height: 600 },
+    { name: "desktop", width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await opener.scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => {
+      const app = document.getElementById("app-scroll")!;
+      return { app: app.scrollTop, win: window.scrollY };
+    });
+    // The bug only showed when the trigger was well below the fold.
+    expect(before.app).toBeGreaterThan(200);
+
+    await opener.click();
+    const dialog = page.getByRole("dialog", {
+      name: "Use OpenRouter with an OpenAI-compatible connection",
+    });
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate(async (el) => {
+      if (typeof el.getAnimations !== "function") return;
+      await Promise.all(el.getAnimations().map((animation) => animation.finished.catch(() => {})));
+    });
+
+    const info = await page.evaluate(() => {
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      const overlayEl = dialog.parentElement as HTMLElement;
+      const body = dialog.querySelector<HTMLElement>("[data-modal-body]")!;
+      const handle = dialog.querySelector<HTMLElement>("[data-modal-handle]")!;
+      const app = document.getElementById("app-scroll")!;
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const panelRect = dialog.getBoundingClientRect();
+      const overlayRect = overlayEl.getBoundingClientRect();
+      const panelStyle = getComputedStyle(dialog);
+      const overlayStyle = getComputedStyle(overlayEl);
+      const bodyStyle = getComputedStyle(body);
+      return {
+        viewport,
+        appScrollTop: app.scrollTop,
+        winScrollY: window.scrollY,
+        appOverflowInline: app.style.overflow,
+        htmlOverflowInline: document.documentElement.style.overflow,
+        bodyOverflowInline: document.body.style.overflow,
+        appOverflow: getComputedStyle(app).overflowY,
+        overlay: {
+          top: overlayRect.top,
+          left: overlayRect.left,
+          width: overlayRect.width,
+          height: overlayRect.height,
+          scrollHeight: overlayEl.scrollHeight,
+          clientHeight: overlayEl.clientHeight,
+          position: overlayStyle.position,
+        },
+        panel: {
+          top: panelRect.top,
+          bottom: panelRect.bottom,
+          left: panelRect.left,
+          right: panelRect.right,
+          width: panelRect.width,
+          height: panelRect.height,
+          radiusBottomLeft: panelStyle.borderBottomLeftRadius,
+        },
+        handleDisplay: getComputedStyle(handle).display,
+        body: {
+          display: bodyStyle.display,
+          overflowY: bodyStyle.overflowY,
+          clientHeight: body.clientHeight,
+          scrollHeight: body.scrollHeight,
+        },
+      };
+    });
+
+    expect(info.viewport).toEqual({ width: viewport.width, height: viewport.height });
+    expect(info.overlay.position).toBe("fixed");
+    expect(Math.abs(info.overlay.top)).toBeLessThan(1);
+    expect(Math.abs(info.overlay.left)).toBeLessThan(1);
+    expect(Math.abs(info.overlay.width - viewport.width)).toBeLessThan(1);
+    expect(Math.abs(info.overlay.height - viewport.height)).toBeLessThan(1);
+    expect(info.overlay.scrollHeight).toBeLessThanOrEqual(info.overlay.clientHeight + 1);
+
+    // Opening the pop-up neither jumps the page nor lets it scroll behind.
+    // Allow one pixel of browser rounding: WebKit on Linux can nudge an inner
+    // scroller by 1px when scroll anchoring reflows after a classic
+    // scrollbar disappears under overflow: hidden. The reported bug moved the
+    // page by hundreds of pixels, so any real drift still fails here.
+    expect(Math.abs(info.appScrollTop - before.app)).toBeLessThanOrEqual(1);
+    expect(Math.abs(info.winScrollY - before.win)).toBeLessThanOrEqual(1);
+    expect(info.appOverflowInline).toBe("hidden");
+    expect(info.htmlOverflowInline).toBe("hidden");
+    expect(info.bodyOverflowInline).toBe("hidden");
+    expect(info.appOverflow).toBe("hidden");
+
+    // The panel itself fits inside the viewport; only its body may scroll.
+    expect(info.panel.top).toBeGreaterThanOrEqual(-0.5);
+    expect(info.panel.bottom).toBeLessThanOrEqual(viewport.height + 0.5);
+    expect(info.panel.left).toBeGreaterThanOrEqual(-0.5);
+    expect(info.panel.right).toBeLessThanOrEqual(viewport.width + 0.5);
+    expect(info.body.overflowY).toBe("auto");
+
+    if (viewport.name === "phone") {
+      expect(Math.abs(info.panel.bottom - viewport.height)).toBeLessThan(1);
+      expect(Math.abs(info.panel.width - viewport.width)).toBeLessThan(1);
+      expect(info.handleDisplay).not.toBe("none");
+      expect(info.panel.radiusBottomLeft).toBe("0px");
+      expect(info.body.display).toBe("block");
+      expect(info.body.scrollHeight).toBeGreaterThan(info.body.clientHeight);
+
+      const scrolled = await dialog.evaluate((el) => {
+        const body = el.querySelector<HTMLElement>("[data-modal-body]")!;
+        body.scrollTop = 180;
+        return {
+          body: body.scrollTop,
+          app: document.getElementById("app-scroll")!.scrollTop,
+        };
+      });
+      expect(scrolled.body).toBeGreaterThan(0);
+      expect(Math.abs(scrolled.app - before.app)).toBeLessThanOrEqual(1);
+    } else {
+      expect(info.handleDisplay).toBe("none");
+      expect(info.panel.radiusBottomLeft).not.toBe("0px");
+      expect(info.body.display).toBe("grid");
+      expect(info.panel.left).toBeGreaterThan(20);
+      expect(info.panel.right).toBeLessThan(viewport.width - 20);
+      expect(Math.abs((info.panel.left + info.panel.right) / 2 - viewport.width / 2)).toBeLessThan(
+        1,
+      );
+      expect(Math.abs((info.panel.top + info.panel.bottom) / 2 - viewport.height / 2)).toBeLessThan(
+        2,
+      );
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById("app-scroll")!.style.overflow))
+      .toBe("");
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.style.overflow))
+      .toBe("");
+    await expect
+      .poll(() => page.evaluate(() => document.body.style.overflow))
+      .toBe("");
+    const after = await page.evaluate(() => ({
+      app: document.getElementById("app-scroll")!.scrollTop,
+      win: window.scrollY,
+    }));
+    expect(Math.abs(after.app - before.app)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.win - before.win)).toBeLessThanOrEqual(1);
+  }
 });
 
 test("reading every page does not mark the file dirty", async ({ page }) => {

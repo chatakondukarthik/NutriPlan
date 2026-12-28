@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalHeader,
+} from "@/components/modal";
 import { fmt } from "@/lib/format";
 import type { Rollup } from "@/lib/nutrition/engine";
 import { NUTRIENT_CODES, NUTRIENTS, type NutrientCode } from "@/lib/nutrition/types";
@@ -223,23 +226,14 @@ function DetailModal({
   rollup: Rollup;
   onClose: () => void;
 }) {
-  const panelRef = useDialogFocus(true, onClose);
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
-      role="presentation"
-      onClick={onClose}
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel={`Nutrient details for ${item.name}`}
+      size="lg"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Nutrient details for ${item.name}`}
-        tabIndex={-1}
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-card outline-none"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <ModalHeader>
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold leading-tight">{item.name}</h3>
@@ -249,12 +243,14 @@ function DetailModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-8 w-8 place-items-center rounded-lg text-ink/40 hover:bg-ink/5 hover:text-ink"
+            className="grid h-9 w-9 place-items-center rounded-lg text-ink/40 hover:bg-ink/5 hover:text-ink"
           >
             ✕
           </button>
         </div>
-        <ul className="mt-3 divide-y divide-line/60">
+      </ModalHeader>
+      <ModalBody>
+        <ul className="divide-y divide-line/60">
           {NUTRIENT_CODES.map((code) => {
             const meta = NUTRIENTS[code];
             const value = rollup.totals[code];
@@ -278,8 +274,7 @@ function DetailModal({
           })}
         </ul>
         <p className="mt-2 text-[10px] text-ink/35">Values are per the amount you entered, not per 100 g.</p>
-      </div>
-    </div>,
-    document.body,
+      </ModalBody>
+    </Modal>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useScrollLock } from "@/components/use-scroll-lock";
 
 /**
- * Keyboard behaviour for a modal panel.
+ * Keyboard and scroll behaviour for a modal panel.
  *
  * Three things a keyboard user needs and a mouse user never notices:
  *
@@ -13,6 +14,11 @@ import { useEffect, useRef } from "react";
  *      onto the page behind an `aria-modal` dialog;
  *   3. Escape closes it, and focus returns to whatever opened it, so the
  *      user does not lose their place in a long list.
+ *
+ * The page behind is scroll-locked too (`useScrollLock`), so the dialog is
+ * the only thing that can move while it is open. Focus calls use
+ * `preventScroll` so moving into the panel or restoring the opener never
+ * nudges the page.
  *
  * The callback is held in a ref, so a caller can pass an inline arrow
  * without re-running the effect on every render (which would re-focus the
@@ -46,6 +52,7 @@ export function useDialogFocus(
   options: DialogFocusOptions = {},
 ) {
   const panelRef = useRef<HTMLDivElement>(null);
+  useScrollLock(active);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const escapeRef = useRef(options.onEscape);
@@ -72,7 +79,7 @@ export function useDialogFocus(
       // textarea) keeps it; otherwise move focus to the first control.
       if (panel.contains(document.activeElement)) return;
       const [first] = focusableIn(panel);
-      (first ?? panel).focus();
+      (first ?? panel).focus({ preventScroll: true });
     });
 
     function onKeyDown(event: KeyboardEvent) {
@@ -116,8 +123,9 @@ export function useDialogFocus(
       window.cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKeyDown, true);
       // The opener may have been removed by a route change; focus() on a
-      // detached node is a no-op, so this is safe.
-      openerRef.current?.focus?.();
+      // detached node is a no-op, so this is safe. `preventScroll` keeps a
+      // restored control below the fold from moving the page.
+      openerRef.current?.focus?.({ preventScroll: true });
     };
   }, [active]);
 

@@ -1,6 +1,8 @@
 /**
  * USDA FoodData Central search. Public domain data, read straight from the
- * browser with the person's own key. There is no shared or demo key.
+ * browser with the person's saved key. NutriPlan ships no shared key and never
+ * falls back to DEMO_KEY automatically; a user may still enter USDA's public
+ * DEMO_KEY in Settings.
  */
 
 import { randomUUID } from "@/lib/random";

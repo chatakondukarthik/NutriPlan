@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalHeader,
+} from "@/components/modal";
 import { IngredientReview } from "@/components/ingredient-review";
 import {
   IngredientWorkbench,
@@ -97,15 +101,6 @@ export function RecipeGenerator({
   const [applied, setApplied] = useState<WorkbenchApplied | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const panelRef = useDialogFocus(open, () => setOpen(false), {
-    // One dialog owns Escape. While the workbench is open, Escape collapses
-    // only that region and returns focus to its row button.
-    onEscape: () => {
-      if (!workbench) return false;
-      setWorkbench(null);
-      return true;
-    },
-  });
   const handleReviewed = useCallback((choices: PlanFoodSelection[]) => setReviewed(choices), []);
 
   // The connector is drawn from the exact row button that opened the
@@ -265,70 +260,81 @@ export function RecipeGenerator({
   }
 
   return (
-    <>
-      {open && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={isEdit ? "Edit this recipe with AI" : "Create a recipe with AI"}
-            tabIndex={-1}
-            className={`max-h-[85vh] w-full overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-card outline-none ${
-              workbench ? "max-w-6xl" : "max-w-lg"
-            }`}
-            onClick={(event) => event.stopPropagation()}
+    <Modal
+      open={open}
+      onClose={() => {
+        setWorkbench(null);
+        setOpen(false);
+      }}
+      ariaLabel={isEdit ? "Edit this recipe with AI" : "Create a recipe with AI"}
+      size={workbench ? "6xl" : "lg"}
+      focusOptions={{
+        // One dialog owns Escape. While the workbench is open, Escape
+        // collapses only that region and returns focus to its row button.
+        onEscape: () => {
+          if (!workbench) return false;
+          setWorkbench(null);
+          return true;
+        },
+      }}
+    >
+      <ModalHeader>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">{isEdit ? "Edit with AI" : "Create with AI"}</h2>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {isEdit
+                ? `Tell me what to change in “${existingName}” — or attach a photo of it. The AI re-proposes the full diagram; every ingredient that is not already an exact match is reviewed below. Nothing is stored until you confirm.`
+                : "Describe any dish, or attach a photo of a recipe card, a dish or what you have. The AI proposes steps and inputs; every ingredient that is not already an exact match is reviewed below. Nothing is stored until you confirm."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWorkbench(null);
+              setOpen(false);
+            }}
+            aria-label="Close"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink/40 hover:bg-ink/5"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold">{isEdit ? "Edit with AI" : "Create with AI"}</h2>
-                <p className="mt-0.5 text-[11px] text-muted">
-                  {isEdit
-                    ? `Tell me what to change in “${existingName}” — or attach a photo of it. The AI re-proposes the full diagram; every ingredient that is not already an exact match is reviewed below. Nothing is stored until you confirm.`
-                    : "Describe any dish, or attach a photo of a recipe card, a dish or what you have. The AI proposes steps and inputs; every ingredient that is not already an exact match is reviewed below. Nothing is stored until you confirm."}
-                </p>
-              </div>
-              <button type="button" onClick={() => { setWorkbench(null); setOpen(false); }} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-ink/40 hover:bg-ink/5">
-                ✕
-              </button>
-            </div>
+            ✕
+          </button>
+        </div>
+      </ModalHeader>
 
-            {!plan ? (
-              <>
-                <textarea
-                  autoFocus
-                  value={prompt}
-                  onChange={(event) => setPrompt(event.target.value)}
-                  placeholder={isEdit ? "e.g. less oil; make it spicier; double the sprouts" : "e.g. palak sprouts bhurji, or use up this paneer &amp; tomatoes…"}
-                  rows={3}
-                  className="mt-3 w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm"
-                />
-                <div className="mt-2">
-                  <ImageCapture
-                    label="Photos (optional)"
-                    hint="A screenshot or photo of the recipe, the dish, or what you have. Up to 3."
-                    disabled={pending}
-                    onChange={setImages}
-                  />
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  {error && <p className="text-[11px] text-danger-ink">{error}</p>}
-                  <button
-                    type="button"
-                    onClick={() => runGenerate(prompt, images)}
-                    disabled={pending || (!prompt.trim() && images.length === 0)}
-                    className="ml-auto rounded-md bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-50"
-                  >
-                    {pending ? "Planning…" : "Plan it"}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div ref={shellRef} className="workbench-shell" data-workbench-open={workbench ? "true" : "false"}>
+      {!plan ? (
+        <ModalBody>
+          <textarea
+            autoFocus
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder={isEdit ? "e.g. less oil; make it spicier; double the sprouts" : "e.g. palak sprouts bhurji, or use up this paneer &amp; tomatoes…"}
+            rows={3}
+            className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+          />
+          <div className="mt-2">
+            <ImageCapture
+              label="Photos (optional)"
+              hint="A screenshot or photo of the recipe, the dish, or what you have. Up to 3."
+              disabled={pending}
+              onChange={setImages}
+            />
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            {error && <p className="text-[11px] text-danger-ink">{error}</p>}
+            <button
+              type="button"
+              onClick={() => runGenerate(prompt, images)}
+              disabled={pending || (!prompt.trim() && images.length === 0)}
+              className="ml-auto min-h-10 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50 sm:min-h-0 sm:py-1.5"
+            >
+              {pending ? "Planning…" : "Plan it"}
+            </button>
+          </div>
+        </ModalBody>
+      ) : (
+        <ModalBody>
+          <div ref={shellRef} className="workbench-shell" data-workbench-open={workbench ? "true" : "false"}>
                 <div className="workbench-parent">
                 {isEdit && saveMode === "replace-current" && replacePinned > 0 && (
                   <p className="mt-3 rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-[10px] leading-relaxed text-warn-ink">
@@ -568,10 +574,8 @@ export function RecipeGenerator({
                   );
                 })()}
               </div>
-            )}
-          </div>
-        </div>
+        </ModalBody>
       )}
-    </>
+    </Modal>
   );
 }

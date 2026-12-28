@@ -35,9 +35,12 @@ function renderLightbox(index: number | null = 0) {
 }
 
 describe("Lightbox", () => {
-  it("shows the image, counter and caption", () => {
-    renderLightbox(1);
-    expect(screen.getByRole("dialog", { name: "Photo 2: back.png" })).toBeInTheDocument();
+  it("shows the image, counter and caption, portalled outside the scroll pane", () => {
+    const { container } = renderLightbox(1);
+    const dialog = screen.getByRole("dialog", { name: "Photo 2: back.png" });
+    expect(dialog).toBeInTheDocument();
+    expect(container.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
     expect(screen.getByAltText("Photo 2: back.png")).toHaveAttribute("src", "blob:b");
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
     expect(document.documentElement.style.overflow).toBe("hidden");
