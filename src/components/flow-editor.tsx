@@ -41,7 +41,11 @@ import { PasteFragmentDialog } from "@/components/paste-fragment-dialog";
 import { RecipeGenerator } from "@/components/recipe-generator";
 import { AiCanvasBar } from "@/components/ai-canvas-bar";
 import { useLeaveGuard, LeaveGuardDialog } from "@/components/leave-guard";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalHeader,
+} from "@/components/modal";
 import { ExplanationNote } from "@/components/explanation-note";
 import {
   cleanExplanation,
@@ -1814,33 +1818,26 @@ function NutrientDetailModal({
   after: Rollup;
   onClose: () => void;
 }) {
-  const panelRef = useDialogFocus(true, onClose);
-
   return (
-    <div
-      role="presentation"
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-4 sm:items-center"
+    <Modal
+      open
+      onClose={onClose}
+      ariaLabel="All 18 nutrients, before and after"
+      size="md"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="All 18 nutrients, before and after"
-        tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-4 shadow-card outline-none"
-      >
+      <ModalHeader>
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold">All 18 nutrients</h3>
             <p className="text-[10px] text-muted">Before → after for this step</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-ink/40 hover:bg-ink/5">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-lg text-ink/40 hover:bg-ink/5">
             ✕
           </button>
         </div>
-        <ul className="mt-2 divide-y divide-line/60">
+      </ModalHeader>
+      <ModalBody>
+        <ul className="divide-y divide-line/60">
           {NUTRIENT_CODES.map((code) => {
             const meta = NUTRIENTS[code];
             const b = before.totals[code];
@@ -1866,8 +1863,8 @@ function NutrientDetailModal({
             );
           })}
         </ul>
-      </div>
-    </div>
+      </ModalBody>
+    </Modal>
   );
 }
 

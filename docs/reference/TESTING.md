@@ -1,8 +1,8 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-28 — 124 files, 1,233 Vitest tests passing,
-`tsc --noEmit` clean, static export green, 26 Playwright runs (13 cases)
+**Last verified:** 2026-12-29 — 125 files, 1,237 Vitest tests passing,
+`tsc --noEmit` clean, static export green, 28 Playwright runs (14 cases)
 passing in Chromium and WebKit.
 
 This is the map of how NutriPlan is tested: what runs automatically, what is
@@ -64,6 +64,7 @@ test files.
 | File lifecycle | `tests/file-boot.test.ts`, `tests/e2e/local-first.spec.ts`, `tests/hash.test.ts` | Boot decision table; create/open/save/reopen; disabled Save actions; dirty-reload recovery; hash comparison; download fallback; stale schema; corrupt file; stable cache keys |
 | Storage migration | `tests/person-server.test.ts`, `tests/ai-secrets.test.ts`, `tests/usda-receipt.test.ts`, `tests/components/data-sources.test.tsx` | Person and keys live in `localStorage`; stale/forged values fall back; keys bound to `provider@host`; USDA keys are saved, replaced and removed without entering the database |
 | Key setup help | `tests/components/data-sources.test.tsx`, `tests/components/ai-settings.test.tsx` | USDA demo and personal pop-ups show official links and limits; the demo action fills `DEMO_KEY`; Gemini, OpenRouter and GroqCloud steps name the exact fields, base URLs and links; dialogs close on Escape and restore focus |
+| Modal shell | `tests/components/modal.test.tsx`, `tests/components/use-dialog-focus.test.tsx` | Dialogs portal to the body outside the transformed `#app-scroll` pane; `html`, `body` and `#app-scroll` lock with reference counting and restore; focus enters and restores with `preventScroll`; the shared panel carries phone-sheet and desktop-dialog layout with an internal scrolling body |
 | Security | `tests/security*.test.ts`, `tests/bundle-boundary.test.ts` | URL checks, no `node:` or literal `process.env` in client-reachable modules, no server-only imports in the bundle |
 | AI boundaries | `tests/ai-*.test.ts`, `tests/usda*.test.ts` | Retry/fallback, daily cap, prompt delimiters, activity refresh, USDA errors name the user's key and Settings path, no automatic `DEMO_KEY` fallback |
 | Activity ledger | `tests/activity-retention.test.ts`, `tests/components/activity-panel.test.tsx` | Cap/TTL pruning, durable daily budget, reading spend does not write a counter row, filter empty states |
@@ -86,7 +87,8 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Download a copy | The settings copy is a real SQLite file with `integrity_check = ok` and schema 1 |
 | Browser key storage | AI and USDA keys are saved in `localStorage`, absent from the exported database bytes, and still reported as saved after reopening the file |
 | Key setup help | Settings opens USDA demo/personal help and AI provider steps with official links; the demo action fills `DEMO_KEY` in the field |
-| Release notes | The newest note opens once in a browser, stays quiet after a reload, reopens from the footer mark, and appears in About history |
+| Key help layout | On a phone viewport key help is a bottom sheet; on desktop it is a centred two-column dialog. Both stay inside the viewport, scroll only their body, lock `html`/`body`/`#app-scroll`, and leave the page scroll position unchanged while opening, scrolling inside, and closing |
+| Release notes | The newest note opens once in a browser, stays quiet after a reload, reopens from the footer mark, appears in About history, and portals to the body while locking page scroll |
 | Read every page | Opening the diary, plan, recipes, foods, profile, about, glossary and settings does not dirty the file |
 | Save stays disabled | Save a copy is disabled on a clean file, enables after a change, and disables after the copy is downloaded |
 | Reload restores edits | A dirty reload comes back as a `browser copy` with the new row, and saving it writes a real SQLite file |

@@ -461,6 +461,69 @@ body {
 }
 
 /*
+ * Modal entrances: a scrim fade for every viewport. On phones the panel is a
+ * bottom sheet and rises from the bottom edge; from `sm` up it settles into
+ * the centre with the same spring-settle scale as other dialogs. Only
+ * transform and opacity move, and both are dropped with reduced motion.
+ */
+.modal-overlay {
+  animation: modal-overlay-in 180ms ease-out both;
+}
+
+.modal-panel {
+  animation: modal-sheet-in 280ms var(--ease-emphasis) both;
+}
+
+@keyframes modal-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-sheet-in {
+  from {
+    opacity: 0.7;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .modal-panel {
+    animation-name: modal-dialog-in;
+  }
+}
+
+[data-motion="off"] .modal-overlay,
+[data-motion="off"] .modal-panel {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-panel {
+    animation: none !important;
+  }
+}
+
+/*
  * Contextual ingredient workbench.
  *
  * The parent dialog is the only modal/focus scope. Opening a row widens the

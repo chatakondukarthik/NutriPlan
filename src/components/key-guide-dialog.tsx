@@ -1,15 +1,21 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { useDialogFocus } from "@/components/use-dialog-focus";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from "@/components/modal";
 
 /**
- * Small, focused pop-up used by Settings to explain how to get a key.
+ * Focused pop-up used by Settings to explain how to get a key.
  *
- * Each provider or USDA path gets the same shape: what the option is, the
- * exact fields to use, short steps, and official links. The dialog reuses the
- * shared modal focus contract (Tab stays inside, Escape/backdrop closes and
- * focus returns to the button that opened it).
+ * Each provider or USDA path gets the same shape: what the option is, short
+ * steps, and a reference column with the exact fields and official links.
+ * Phones get a bottom sheet; wider screens use the extra width as a two-column
+ * layout. The shared `Modal` owns the portal, scroll lock, focus contract and
+ * internal scrolling, so the panel stays put while only its body scrolls.
  */
 export interface KeyGuideField {
   label: string;
@@ -50,111 +56,132 @@ export function KeyGuideDialog({
   guide: KeyGuide | null;
   onClose: () => void;
 }) {
-  const open = guide !== null;
-  const panelRef = useDialogFocus(open, onClose);
   const titleId = useId();
   const introId = useId();
 
-  if (!guide) return null;
-
   return (
-    <div
-      role="presentation"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-4 sm:items-center"
-      onClick={onClose}
+    <Modal
+      open={guide !== null}
+      onClose={onClose}
+      labelledBy={titleId}
+      describedBy={introId}
+      size="2xl"
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={introId}
-        tabIndex={-1}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-card outline-none"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="font-ledger text-[9px] uppercase tracking-[0.22em] text-accent">
-          {guide.kicker}
-        </p>
-        <h2 id={titleId} className="mt-1.5 text-base font-semibold">
-          {guide.title}
-        </h2>
-        <p id={introId} className="mt-1 text-[11px] leading-relaxed text-muted">
-          {guide.intro}
-        </p>
-
-        {guide.fields && guide.fields.length > 0 && (
-          <dl className="mt-3 grid gap-1.5 rounded-lg border border-line bg-bg p-3">
-            {guide.fields.map((field) => (
-              <div
-                key={field.label}
-                className="grid gap-0.5 sm:grid-cols-[7.5rem_1fr] sm:items-baseline sm:gap-2"
-              >
-                <dt className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-                  {field.label}
-                </dt>
-                <dd className="min-w-0 break-words font-mono text-[11px] text-ink">
-                  {field.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed text-ink/85">
-          {guide.steps.map((step, index) => (
-            <li key={index} className="pl-1">
-              {step}
-            </li>
-          ))}
-        </ol>
-
-        {guide.links.length > 0 && (
-          <div className="mt-3 rounded-lg border border-line bg-bg p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-              Official pages
+      {guide && (
+        <>
+          <ModalHeader>
+            <p className="font-ledger text-[9px] uppercase tracking-[0.22em] text-accent">
+              {guide.kicker}
             </p>
-            <ul className="mt-1.5 space-y-1.5 text-xs">
-              {guide.links.map((link) => (
-                <li key={link.href}>
-                  <a
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-words font-medium text-accent underline underline-offset-2"
+            <h2
+              id={titleId}
+              className="mt-1.5 font-display text-lg font-semibold leading-snug tracking-tight text-ink sm:text-xl"
+            >
+              {guide.title}
+            </h2>
+          </ModalHeader>
+
+          <ModalBody className="sm:grid sm:grid-cols-[minmax(0,1.45fr)_minmax(15rem,0.9fr)] sm:items-start sm:gap-6">
+            <div className="min-w-0">
+              <p
+                id={introId}
+                className="text-xs leading-relaxed text-muted sm:text-[13px]"
+              >
+                {guide.intro}
+              </p>
+
+              <ol className="mt-4 space-y-3">
+                {guide.steps.map((step, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/85"
                   >
-                    {link.label}
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+                    <span
+                      aria-hidden="true"
+                      className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/15 font-ledger text-[10px] font-bold text-accent"
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
 
-        {guide.note && (
-          <p className="mt-3 text-[10px] leading-relaxed text-muted">{guide.note}</p>
-        )}
+            <div className="mt-4 grid min-w-0 gap-3 sm:mt-0">
+              {guide.fields && guide.fields.length > 0 && (
+                <div className="rounded-xl border border-line bg-bg p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+                    Fields to enter
+                  </p>
+                  <dl className="mt-2 grid gap-2">
+                    {guide.fields.map((field) => (
+                      <div key={field.label} className="grid gap-0.5">
+                        <dt className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+                          {field.label}
+                        </dt>
+                        <dd className="min-w-0 break-words font-mono text-[11px] text-ink">
+                          {field.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-          {guide.action && (
+              {guide.links.length > 0 && (
+                <div className="rounded-xl border border-line bg-bg p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+                    Official pages
+                  </p>
+                  <ul className="mt-2 grid gap-2 text-xs">
+                    {guide.links.map((link) => (
+                      <li key={link.href}>
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="break-words font-medium text-accent underline underline-offset-2"
+                        >
+                          {link.label}
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {guide.note && (
+                <p className="text-[10px] leading-relaxed text-muted sm:text-[11px]">
+                  {guide.note}
+                </p>
+              )}
+            </div>
+          </ModalBody>
+
+          <ModalFooter className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+            {guide.action && (
+              <button
+                type="button"
+                onClick={guide.action.onClick}
+                autoFocus
+                className="min-h-10 w-full rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong active:opacity-90 sm:min-h-0 sm:w-auto sm:py-2"
+              >
+                {guide.action.label}
+              </button>
+            )}
             <button
               type="button"
-              onClick={guide.action.onClick}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink"
+              onClick={onClose}
+              autoFocus={!guide.action}
+              className="min-h-10 w-full rounded-lg border border-line bg-bg px-4 py-2.5 text-xs font-medium text-ink transition hover:bg-ink/5 sm:min-h-0 sm:w-auto sm:py-2"
             >
-              {guide.action.label}
+              Close
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-line px-3 py-1.5 text-xs font-medium"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+          </ModalFooter>
+        </>
+      )}
+    </Modal>
   );
 }

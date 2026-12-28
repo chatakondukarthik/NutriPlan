@@ -34,6 +34,7 @@ export const RELEASES: readonly ReleaseNote[] = [
     changes: [
       "Open step-by-step help for Google Gemini (AI Studio), OpenRouter, and GroqCloud — including the exact provider, base URL, and model to enter.",
       "In Data sources, try USDA's shared DEMO_KEY without signing up, or follow the signup steps for a free personal key with higher limits.",
+      "Key help and every other pop-up now open above the page as a sheet on phones or a centred dialog on desktop; only the pop-up body scrolls and the page stays where you were.",
       "Keys stay in this browser and never enter the SQLite file; every AI and USDA call remains listed in External call activity.",
     ],
   },

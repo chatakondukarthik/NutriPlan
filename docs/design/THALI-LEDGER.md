@@ -337,7 +337,8 @@ fits instead of writing a fresh `motion.*` block:
 | `Reveal` / `Stagger` / `StaggerItem` | Scroll entrances and grid sequences | Plain `<div>` |
 | `Spotlight` (food/recipe/glossary cards) | Card entrance + pointer lean | Transforms removed by the global `MotionConfig` |
 | `RouteMotif` + `SpiceGlow` | One gesture per navigation | No plate gesture, no aroma |
-| `useDialogFocus` (all `aria-modal` dialogs) | Focus in, Tab wrap, Escape, opener restore | Unaffected — keyboard, not motion |
+| `Modal` + `ModalHeader`/`ModalBody`/`ModalFooter` (standard dialogs) | Body portal, scroll lock, phone sheet / desktop dialog, fixed header/footer with internal body scroll | Entrance animations off |
+| `useDialogFocus` (all `aria-modal` dialogs) | Focus in, Tab wrap, Escape, opener restore, `preventScroll` | Unaffected — keyboard, not motion |
 
 **Entrance rule.** Every major card in a view gets the same reveal as its
 siblings. The diary's Logged card was the exception after `18656fc` moved it
@@ -356,7 +357,12 @@ Settings switch.
 
 **Dialog rule.** One scrim token (`bg-ink/*`), one focus contract
 (`useDialogFocus`), and spring-settle scale + scrim fade where a dialog has
-entrance motion. The lightbox keeps its black palette and its arrow keys;
-those are its only exceptions. `text-white` on a danger fill is deliberate
+entrance motion. Standard dialogs render through `Modal`, which portals the
+overlay to `document.body`, locks `html`, `body` and the real `#app-scroll`
+scroll pane with reference counting, and uses a full-width bottom sheet on
+phones or a centred dialog from `sm` up; only the body scrolls, between a
+fixed header and footer. The lightbox keeps its black palette, arrow keys and
+fullscreen layout; it still portals to the body and shares the scroll lock.
+`text-white` on a danger fill is deliberate
 (there is no separate on-danger token), as is `bg-bg` as the legacy canvas
 alias — neither is drift to be "fixed" by churn.

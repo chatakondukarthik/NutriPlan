@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDialogFocus } from "@/components/use-dialog-focus";
 
 /**
@@ -43,6 +43,10 @@ function Harness({
     </div>
   );
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("useDialogFocus", () => {
   it("moves focus to the first control when the panel opens", async () => {
@@ -107,5 +111,34 @@ describe("useDialogFocus", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("focuses into the panel and restores the opener with preventScroll", async () => {
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    const opener = screen.getByRole("button", { name: "Open" });
+    await user.click(opener);
+    const first = screen.getByRole("button", { name: "First" });
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    expect(
+      focusSpy.mock.calls.some(
+        ([options], index) =>
+          focusSpy.mock.contexts[index] === first &&
+          (options as FocusOptions | undefined)?.preventScroll === true,
+      ),
+    ).toBe(true);
+
+    focusSpy.mockClear();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    expect(
+      focusSpy.mock.calls.some(
+        ([options], index) =>
+          focusSpy.mock.contexts[index] === opener &&
+          (options as FocusOptions | undefined)?.preventScroll === true,
+      ),
+    ).toBe(true);
   });
 });
