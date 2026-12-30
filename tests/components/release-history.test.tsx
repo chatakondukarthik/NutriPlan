@@ -6,9 +6,16 @@ import { RELEASES, type ReleaseNote } from "@/lib/release";
 
 const DEFAULT_VISIBLE = Math.min(3, RELEASES.length);
 
+function matchesRelease(release: ReleaseNote) {
+  return (name: string) => name.includes(`v${release.version}`);
+}
+
 function releaseButton(release: ReleaseNote): HTMLElement {
-  const pattern = release.version.replace(/\./g, "\\.");
-  return screen.getByRole("button", { name: new RegExp(`v${pattern}`) });
+  return screen.getByRole("button", { name: matchesRelease(release) });
+}
+
+function queryReleaseButton(release: ReleaseNote): HTMLElement | null {
+  return screen.queryByRole("button", { name: matchesRelease(release) });
 }
 
 describe("release history", () => {
@@ -41,11 +48,7 @@ describe("release history", () => {
     }
 
     for (const release of RELEASES.slice(DEFAULT_VISIBLE)) {
-      expect(
-        screen.queryByRole("button", {
-          name: new RegExp(`v${release.version.replace(/\./g, "\\.")}`),
-        }),
-      ).not.toBeInTheDocument();
+      expect(queryReleaseButton(release)).not.toBeInTheDocument();
     }
   });
 
@@ -66,11 +69,7 @@ describe("release history", () => {
       "true",
     );
     expect(list.children).toHaveLength(2);
-    expect(
-      screen.queryByRole("button", {
-        name: new RegExp(`v${RELEASES[2]!.version.replace(/\./g, "\\.")}`),
-      }),
-    ).not.toBeInTheDocument();
+    expect(queryReleaseButton(RELEASES[2]!)).not.toBeInTheDocument();
 
     await userEvent.click(within(picker).getByRole("button", { name: "All" }));
 
