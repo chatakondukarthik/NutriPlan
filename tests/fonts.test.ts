@@ -15,6 +15,7 @@ import {
   fontStorageErrorMessage,
   formatFontBytes,
   importedFontFamily,
+  isRoleDefaultSelection,
   isValidFontId,
   isValidLocalFamily,
   localFontAvailable,
@@ -26,6 +27,7 @@ import {
   sameFontSelection,
   sanitizeFileName,
   sanitizeLocalFamily,
+  selectionForAllRoles,
   selectionLabel,
   selectionSourceLabel,
   serializeFontSelection,
@@ -77,9 +79,13 @@ describe("font roles", () => {
 });
 
 describe("selection storage format", () => {
-  it("round-trips bundled, installed and imported selections", () => {
+  it("round-trips bundled, bundled-role, installed and imported selections", () => {
     expect(serializeFontSelection({ kind: "bundled" })).toBeNull();
     expect(parseFontSelection(null)).toEqual({ kind: "bundled" });
+
+    const bundledRole = { kind: "bundled" as const, role: "display" as const };
+    expect(serializeFontSelection(bundledRole)).toBe("bundled:display");
+    expect(parseFontSelection("bundled:display")).toEqual(bundledRole);
 
     const local = { kind: "local" as const, family: "Iowan Old Style" };
     expect(serializeFontSelection(local)).toBe("local:Iowan Old Style");
@@ -94,6 +100,9 @@ describe("selection storage format", () => {
     for (const raw of [
       "",
       "bundled",
+      "bundled:",
+      "bundled:unknown",
+      "bundled:__proto__",
       "local:",
       "local:   ",
       "local:bad\u0000name",
@@ -117,10 +126,26 @@ describe("selection storage format", () => {
     expect(normalizeFontSelection({ kind: "imported", id: "bad id" })).toEqual({
       kind: "bundled",
     });
+    expect(normalizeFontSelection({ kind: "bundled", role: "body" })).toEqual({
+      kind: "bundled",
+      role: "body",
+    });
+    expect(
+      normalizeFontSelection({ kind: "bundled", role: "bogus" as never }),
+    ).toEqual({ kind: "bundled" });
   });
 
   it("compares selections structurally", () => {
     expect(sameFontSelection({ kind: "bundled" }, { kind: "bundled" })).toBe(true);
+    expect(
+      sameFontSelection({ kind: "bundled" }, { kind: "bundled", role: "display" }),
+    ).toBe(false);
+    expect(
+      sameFontSelection(
+        { kind: "bundled", role: "display" },
+        { kind: "bundled", role: "display" },
+      ),
+    ).toBe(true);
     expect(
       sameFontSelection({ kind: "local", family: "Georgia" }, { kind: "local", family: "Georgia" }),
     ).toBe(true);
@@ -147,6 +172,10 @@ describe("selection storage format", () => {
   it("labels selections for settings and the picker", () => {
     const library = [{ id: "f-1", name: "My Display" }];
     expect(selectionLabel("display", { kind: "bundled" }, library)).toBe("Fraunces");
+    expect(selectionLabel("body", { kind: "bundled", role: "display" }, library)).toBe("Fraunces");
+    expect(selectionLabel("body", { kind: "bundled", role: "body" }, library)).toBe(
+      "Instrument Sans",
+    );
     expect(selectionLabel("body", { kind: "local", family: "Georgia" }, library)).toBe("Georgia");
     expect(selectionLabel("ledger", { kind: "imported", id: "f-1" }, library)).toBe(
       "My Display",
@@ -155,8 +184,29 @@ describe("selection storage format", () => {
       "Imported font",
     );
     expect(selectionSourceLabel({ kind: "bundled" })).toBe("Bundled");
+    expect(selectionSourceLabel({ kind: "bundled", role: "display" })).toBe("Bundled");
     expect(selectionSourceLabel({ kind: "local", family: "Georgia" })).toBe("Installed");
     expect(selectionSourceLabel({ kind: "imported", id: "f-1" })).toBe("Imported");
+  });
+
+  it("borrows bundled role defaults without treating them as resets", () => {
+    expect(isRoleDefaultSelection("body", { kind: "bundled" })).toBe(true);
+    expect(isRoleDefaultSelection("body", { kind: "bundled", role: "body" })).toBe(true);
+    expect(isRoleDefaultSelection("body", { kind: "bundled", role: "display" })).toBe(false);
+    expect(isRoleDefaultSelection("body", { kind: "local", family: "Georgia" })).toBe(false);
+
+    expect(selectionForAllRoles("body", { kind: "bundled" })).toEqual({
+      kind: "bundled",
+      role: "body",
+    });
+    expect(selectionForAllRoles("body", { kind: "bundled", role: "display" })).toEqual({
+      kind: "bundled",
+      role: "display",
+    });
+    expect(selectionForAllRoles("body", { kind: "local", family: "Georgia" })).toEqual({
+      kind: "local",
+      family: "Georgia",
+    });
   });
 
   it("validates local family names and font ids", () => {
@@ -184,6 +234,16 @@ describe("CSS values", () => {
 
   it("leaves bundled roles on the stylesheet default", () => {
     expect(cssFontValue("display", { kind: "bundled" })).toBeNull();
+    expect(cssFontValue("display", { kind: "bundled", role: "display" })).toBeNull();
+  });
+
+  it("borrows another role's bundled default stack", () => {
+    expect(cssFontValue("body", { kind: "bundled", role: "display" })).toBe(
+      "var(--ff-default-display)",
+    );
+    expect(cssFontValue("mono", { kind: "bundled", role: "ledger" })).toBe(
+      "var(--ff-default-ledger)",
+    );
   });
 
   it("appends the bundled default stack after a custom face", () => {

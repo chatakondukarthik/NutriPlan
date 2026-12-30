@@ -8,6 +8,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { motion } from "motion/react";
 import {
   Modal,
   ModalBody,
@@ -21,16 +22,19 @@ import {
   cssString,
   formatFontBytes,
   importedFontFamily,
+  isRoleDefaultSelection,
   localFontAvailable,
   previewFontFamily,
   rolesUsingImportedFont,
   sanitizeLocalFamily,
+  selectionForAllRoles,
   selectionLabel,
   selectionSourceLabel,
   type FontRole,
   type FontSelection,
 } from "@/lib/fonts";
 import type { ImportedFontMeta } from "@/lib/font-store";
+import { SPRING } from "@/lib/motion/tokens";
 import { cn } from "@/lib/cn";
 
 type SourceTab = "bundled" | "installed" | "imported";
@@ -188,6 +192,56 @@ function ImportedFontOption({
   );
 }
 
+function InlineConfirm({
+  question,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+}: {
+  question: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const questionId = useId();
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 4, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ ...SPRING.settle }}
+      className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 rounded-control border border-accent/40 bg-accent/5 px-2.5 py-1.5"
+    >
+      <span
+        id={questionId}
+        className="min-w-0 flex-1 basis-40 text-[11px] leading-snug text-ink"
+      >
+        {question}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onConfirm}
+          aria-describedby={questionId}
+          className="rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-ink transition hover:bg-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {confirmLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-describedby={questionId}
+          autoFocus
+          className="rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[11px] font-medium text-ink transition hover:bg-ink/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {cancelLabel}
+        </button>
+      </span>
+    </motion.div>
+  );
+}
+
 function FontPickerModal({
   role,
   onClose,
@@ -204,23 +258,42 @@ function FontPickerModal({
     libraryError,
     setRoleFont,
     setAllRoles,
+    resetFontRoles,
     importFont,
     removeImportedFont,
   } = useFonts();
   const info = FONT_ROLE_INFO[role];
   const selection = selections[role];
   const currentLabel = selectionLabel(role, selection, library);
+  const borrowedBundledRole =
+    selection.kind === "bundled" && selection.role && selection.role !== role
+      ? selection.role
+      : null;
 
   const titleId = useId();
   const descriptionId = useId();
   const searchId = useId();
   const manualId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const allTriggerRef = useRef<HTMLButtonElement>(null);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<"all" | "reset" | null>(null);
 
   const [tab, setTab] = useState<SourceTab>(
     selection.kind === "bundled" ? "bundled" : selection.kind === "local" ? "installed" : "imported",
   );
   const [status, setStatus] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"all" | "reset" | null>(null);
+
+  // Returning from an inline confirmation replaces the buttons, so put focus
+  // back on the action that opened it instead of leaving it on the dialog.
+  useEffect(() => {
+    if (confirming !== null) return;
+    const target = returnFocus.current;
+    if (!target) return;
+    returnFocus.current = null;
+    (target === "all" ? allTriggerRef : resetTriggerRef).current?.focus();
+  }, [confirming]);
 
   // Installed fonts
   const [canScan] = useState(supportsLocalFontScan);
@@ -251,6 +324,7 @@ function FontPickerModal({
   );
 
   function choose(next: FontSelection, label?: string): void {
+    setConfirming(null);
     setRoleFont(role, next);
     setStatus(`${label ?? selectionLabel(role, next, library)} applied to ${info.label}.`);
   }
@@ -314,6 +388,7 @@ function FontPickerModal({
   }
 
   async function importFile(file: File): Promise<void> {
+    setConfirming(null);
     setImportError(null);
     setStatus(null);
     setImporting(true);
@@ -343,9 +418,22 @@ function FontPickerModal({
   }
 
   function applyToAllRoles(): void {
-    if (selection.kind === "bundled") return;
-    setAllRoles(selection);
+    setAllRoles(selectionForAllRoles(role, selection));
+    returnFocus.current = "all";
+    setConfirming(null);
     setStatus(`Applied ${currentLabel} to all four roles.`);
+  }
+
+  function resetAllRoles(): void {
+    resetFontRoles();
+    returnFocus.current = "reset";
+    setConfirming(null);
+    setStatus("All four roles reset to their bundled defaults. Imported fonts were kept.");
+  }
+
+  function cancelConfirmation(): void {
+    returnFocus.current = confirming;
+    setConfirming(null);
   }
 
   const tabs: Array<{ id: SourceTab; label: string }> = [
@@ -421,13 +509,40 @@ function FontPickerModal({
 
         {tab === "bundled" && (
           <div data-font-panel="bundled" className="space-y-2">
+            {borrowedBundledRole && (() => {
+              const source = FONT_ROLE_INFO[borrowedBundledRole];
+              return (
+                <div
+                  data-font-bundled-borrowed={borrowedBundledRole}
+                  className={cn(OPTION_BASE, "border-accent/60 bg-accent/10")}
+                >
+                  <span
+                    className={cn("w-16 shrink-0 truncate text-ink", info.className)}
+                    style={{ fontFamily: `var(${source.defaultCssVar})` }}
+                  >
+                    {info.sample}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-ink">
+                      {source.defaultName}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] text-muted">
+                      Bundled default from {source.label} · {source.hint}
+                    </span>
+                  </span>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-accent-ink">
+                    <CheckIcon className="h-3 w-3" />
+                  </span>
+                </div>
+              );
+            })()}
             <button
               type="button"
-              aria-pressed={selection.kind === "bundled"}
+              aria-pressed={isRoleDefaultSelection(role, selection)}
               onClick={() => choose({ kind: "bundled" })}
               className={cn(
                 OPTION_BASE,
-                selection.kind === "bundled"
+                isRoleDefaultSelection(role, selection)
                   ? "border-accent/60 bg-accent/10"
                   : "border-line bg-bg hover:border-accent/40 hover:bg-ink/[0.03]",
               )}
@@ -446,7 +561,7 @@ function FontPickerModal({
                   Bundled default · {info.hint}
                 </span>
               </span>
-              {selection.kind === "bundled" && (
+              {isRoleDefaultSelection(role, selection) && (
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-accent-ink">
                   <CheckIcon className="h-3 w-3" />
                 </span>
@@ -454,7 +569,7 @@ function FontPickerModal({
             </button>
             <p className="text-[11px] leading-relaxed text-muted">
               Bundled faces ship with NutriPlan, load before first paint and work offline.
-              Choose this to return {info.label.toLowerCase()} to its default look.
+              Choose this to return {info.label.toLowerCase()} to its own default look.
             </p>
           </div>
         )}
@@ -749,27 +864,55 @@ function FontPickerModal({
             {status}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <button
-            type="button"
-            onClick={applyToAllRoles}
-            disabled={selection.kind === "bundled"}
-            title={
-              selection.kind === "bundled"
-                ? "Choose a font for this role first"
-                : `Use ${currentLabel} for all four roles`
-            }
-            className="min-h-10 rounded-lg border border-line bg-bg px-4 py-2.5 text-xs font-medium text-ink transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:py-2"
-          >
-            Use for all roles
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-10 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong active:opacity-90 sm:min-h-0 sm:py-2"
-          >
-            Done
-          </button>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+          <div className="flex min-w-0 items-center sm:min-w-32 sm:flex-1">
+            {confirming === "all" ? (
+              <InlineConfirm
+                question={`Are you sure? Use ${currentLabel} for all four roles.`}
+                confirmLabel="Yes, use all"
+                cancelLabel="No, cancel"
+                onConfirm={applyToAllRoles}
+                onCancel={cancelConfirmation}
+              />
+            ) : (
+              <button
+                type="button"
+                ref={allTriggerRef}
+                onClick={() => setConfirming("all")}
+                title={`Use ${currentLabel} for all four roles`}
+                className="min-h-10 rounded-lg border border-line bg-bg px-4 py-2.5 text-xs font-medium text-ink transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:min-h-0 sm:py-2"
+              >
+                Use for all roles
+              </button>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:ml-auto sm:shrink-0">
+            {confirming === "reset" ? (
+              <InlineConfirm
+                question="Are you sure? Reset all four roles to defaults."
+                confirmLabel="Yes, reset"
+                cancelLabel="No, cancel"
+                onConfirm={resetAllRoles}
+                onCancel={cancelConfirmation}
+              />
+            ) : (
+              <button
+                type="button"
+                ref={resetTriggerRef}
+                onClick={() => setConfirming("reset")}
+                className="min-h-10 rounded-lg border border-line bg-bg px-4 py-2.5 text-xs font-medium text-ink transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:min-h-0 sm:py-2"
+              >
+                Reset to defaults
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-10 rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-strong active:opacity-90 sm:min-h-0 sm:py-2"
+            >
+              Done
+            </button>
+          </div>
         </div>
       </ModalFooter>
     </Modal>

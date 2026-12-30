@@ -10,6 +10,7 @@
  */
 const FONT_BOOT = String.raw`
 var fs=[['np_font_display','--ff-display','--ff-default-display'],['np_font_body','--ff-sans','--ff-default-sans'],['np_font_ledger','--ff-ledger','--ff-default-ledger'],['np_font_mono','--ff-mono','--ff-default-mono']];
+var fr={display:'--ff-default-display',body:'--ff-default-sans',ledger:'--ff-default-ledger',mono:'--ff-default-mono'};
 var q=function(v){return '"'+v.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'};
 for(var i=0;i<fs.length;i++){
   var v=g(fs[i][0]);
@@ -20,6 +21,11 @@ for(var i=0;i<fs.length;i++){
   }else if(v.indexOf('imported:')===0){
     var id=v.slice(9);
     if(/^[A-Za-z0-9_-]{1,80}$/.test(id))d.style.setProperty(fs[i][1],q('npfont-'+id)+', var('+fs[i][2]+')');
+  }else if(v.indexOf('bundled:')===0){
+    var r=v.slice(8);
+    if(r==='display'||r==='body'||r==='ledger'||r==='mono'){
+      if(fr[r]!==fs[i][2])d.style.setProperty(fs[i][1],'var('+fr[r]+')');
+    }
   }
 }
 `;

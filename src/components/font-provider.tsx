@@ -316,7 +316,12 @@ export function FontProvider({ children }: { children: ReactNode }) {
     (selection: FontSelection) => {
       const normalized = normalizeFontSelection(selection);
       const next = createDefaultFontSelections();
-      for (const role of FONT_ROLE_IDS) next[role] = normalized;
+      for (const role of FONT_ROLE_IDS) {
+        next[role] =
+          normalized.kind === "bundled" && normalized.role === role
+            ? { kind: "bundled" }
+            : normalized;
+      }
       saveSelections(next);
       if (normalized.kind === "imported") ensureImportedSelection(normalized.id);
     },

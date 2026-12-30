@@ -894,6 +894,13 @@ test("installed fonts scan, manual validation, use for all roles and reset", asy
   expect(await page.evaluate(() => localStorage.getItem("np_font_display"))).toBe("local:Menlo");
 
   await picker.getByRole("button", { name: "Use for all roles" }).click();
+  await expect(
+    picker.getByText("Are you sure? Use Menlo for all four roles."),
+  ).toBeVisible();
+  await picker.getByRole("button", { name: "No, cancel" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("np_font_body"))).toBeNull();
+  await picker.getByRole("button", { name: "Use for all roles" }).click();
+  await picker.getByRole("button", { name: "Yes, use all" }).click();
   await expect(picker.getByRole("status")).toContainText("Applied Menlo to all four roles.");
   expect(
     await page.evaluate(() => [
@@ -918,12 +925,31 @@ test("installed fonts scan, manual validation, use for all roles and reset", asy
     "Could not find “No Such E2E Family” on this device.",
   );
 
-  await picker.getByRole("button", { name: "Done" }).click();
+  // Reset to defaults sits beside Done, confirms inline, and resets all roles.
+  await picker.getByRole("button", { name: "Reset to defaults" }).click();
   await expect(
-    page.getByRole("button", { name: /Change Body font — currently Menlo \(Installed\)/ }),
+    picker.getByText("Are you sure? Reset all four roles to defaults."),
   ).toBeVisible();
-
-  await page.getByRole("button", { name: "Reset typefaces" }).click();
+  await picker.getByRole("button", { name: "No, cancel" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("np_font_display"))).toBe(
+    "local:Menlo",
+  );
+  await picker.getByRole("button", { name: "Reset to defaults" }).click();
+  await picker.getByRole("button", { name: "Yes, reset" }).click();
+  await expect(picker.getByRole("status")).toContainText(
+    "All four roles reset to their bundled defaults.",
+  );
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("np_font_display"),
+      localStorage.getItem("np_font_body"),
+      localStorage.getItem("np_font_ledger"),
+      localStorage.getItem("np_font_mono"),
+      document.documentElement.style.getPropertyValue("--ff-display"),
+      document.documentElement.style.getPropertyValue("--ff-mono"),
+    ]),
+  ).toEqual([null, null, null, null, "", ""]);
+  await picker.getByRole("button", { name: "Done" }).click();
   for (const [label, font] of [
     ["Headings", "Fraunces"],
     ["Body", "Instrument Sans"],
@@ -936,6 +962,21 @@ test("installed fonts scan, manual validation, use for all roles and reset", asy
       }),
     ).toBeVisible();
   }
+
+  // Use for all roles is enabled on a bundled face and applies that face
+  // rather than resetting every role to its own bundled default.
+  await page.getByRole("button", { name: /Change Headings font/ }).click();
+  const bundledPicker = page.getByRole("dialog", { name: "Choose a typeface for headings" });
+  const useAll = bundledPicker.getByRole("button", { name: "Use for all roles" });
+  await expect(useAll).toBeEnabled();
+  await useAll.click();
+  await expect(
+    bundledPicker.getByText("Are you sure? Use Fraunces for all four roles."),
+  ).toBeVisible();
+  await bundledPicker.getByRole("button", { name: "Yes, use all" }).click();
+  await expect(bundledPicker.getByRole("status")).toContainText(
+    "Applied Fraunces to all four roles.",
+  );
   expect(
     await page.evaluate(() => [
       localStorage.getItem("np_font_display"),
@@ -943,7 +984,26 @@ test("installed fonts scan, manual validation, use for all roles and reset", asy
       localStorage.getItem("np_font_ledger"),
       localStorage.getItem("np_font_mono"),
       document.documentElement.style.getPropertyValue("--ff-display"),
+      document.documentElement.style.getPropertyValue("--ff-sans"),
+      document.documentElement.style.getPropertyValue("--ff-ledger"),
       document.documentElement.style.getPropertyValue("--ff-mono"),
     ]),
-  ).toEqual([null, null, null, null, "", ""]);
+  ).toEqual([
+    null,
+    "bundled:display",
+    "bundled:display",
+    "bundled:display",
+    "",
+    "var(--ff-default-display)",
+    "var(--ff-default-display)",
+    "var(--ff-default-display)",
+  ]);
+  await bundledPicker.getByRole("button", { name: "Done" }).click();
+  for (const label of ["Headings", "Body", "Numbers & stats", "Code & technical"]) {
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`Change ${label} font — currently Fraunces \\(Bundled\\)`),
+      }),
+    ).toBeVisible();
+  }
 });

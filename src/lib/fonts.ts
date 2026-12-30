@@ -14,7 +14,7 @@ export type FontRole = "display" | "body" | "ledger" | "mono";
 export type FontFormat = "woff2" | "woff" | "ttf" | "otf";
 
 export type FontSelection =
-  | { kind: "bundled" }
+  | { kind: "bundled"; role?: FontRole }
   | { kind: "local"; family: string }
   | { kind: "imported"; id: string };
 
@@ -99,6 +99,10 @@ export const FONT_ROLE_INFO: Record<FontRole, FontRoleInfo> = {
   },
 };
 
+function isFontRole(value: unknown): value is FontRole {
+  return value === "display" || value === "body" || value === "ledger" || value === "mono";
+}
+
 export function createDefaultFontSelections(): FontSelections {
   return {
     display: { kind: "bundled" },
@@ -152,7 +156,10 @@ export function cssString(value: string): string {
  * generic fallbacks, so it is also the last resort.
  */
 export function cssFontValue(role: FontRole, selection: FontSelection): string | null {
-  if (selection.kind === "bundled") return null;
+  if (selection.kind === "bundled") {
+    if (!selection.role || selection.role === role) return null;
+    return `var(${FONT_ROLE_INFO[selection.role].defaultCssVar})`;
+  }
   const family =
     selection.kind === "local"
       ? cssString(selection.family)
@@ -166,7 +173,11 @@ export function previewFontFamily(role: FontRole, familyCss: string): string {
 }
 
 export function normalizeFontSelection(selection: FontSelection): FontSelection {
-  if (selection.kind === "bundled") return { kind: "bundled" };
+  if (selection.kind === "bundled") {
+    return selection.role && isFontRole(selection.role)
+      ? { kind: "bundled", role: selection.role }
+      : { kind: "bundled" };
+  }
   if (selection.kind === "local") {
     const family = sanitizeLocalFamily(selection.family);
     return family ? { kind: "local", family } : { kind: "bundled" };
@@ -178,6 +189,7 @@ export function normalizeFontSelection(selection: FontSelection): FontSelection 
 
 export function sameFontSelection(a: FontSelection, b: FontSelection): boolean {
   if (a.kind !== b.kind) return false;
+  if (a.kind === "bundled" && b.kind === "bundled") return a.role === b.role;
   if (a.kind === "local" && b.kind === "local") return a.family === b.family;
   if (a.kind === "imported" && b.kind === "imported") return a.id === b.id;
   return true;
@@ -186,13 +198,19 @@ export function sameFontSelection(a: FontSelection, b: FontSelection): boolean {
 /** `null` means the key should be removed (bundled default). */
 export function serializeFontSelection(selection: FontSelection): string | null {
   const normalized = normalizeFontSelection(selection);
-  if (normalized.kind === "bundled") return null;
+  if (normalized.kind === "bundled") {
+    return normalized.role ? `bundled:${normalized.role}` : null;
+  }
   if (normalized.kind === "local") return `local:${normalized.family}`;
   return `imported:${normalized.id}`;
 }
 
 export function parseFontSelection(raw: string | null | undefined): FontSelection {
   if (!raw) return { kind: "bundled" };
+  if (raw.startsWith("bundled:")) {
+    const role = raw.slice("bundled:".length);
+    return isFontRole(role) ? { kind: "bundled", role } : { kind: "bundled" };
+  }
   if (raw.startsWith("local:")) {
     const family = sanitizeLocalFamily(raw.slice("local:".length));
     return family ? { kind: "local", family } : { kind: "bundled" };
@@ -216,7 +234,9 @@ export function selectionLabel(
   selection: FontSelection,
   library: readonly { id: string; name: string }[],
 ): string {
-  if (selection.kind === "bundled") return FONT_ROLE_INFO[role].defaultName;
+  if (selection.kind === "bundled") {
+    return FONT_ROLE_INFO[selection.role ?? role].defaultName;
+  }
   if (selection.kind === "local") return selection.family;
   return library.find((font) => font.id === selection.id)?.name ?? "Imported font";
 }
@@ -225,6 +245,22 @@ export function selectionSourceLabel(selection: FontSelection): string {
   if (selection.kind === "local") return "Installed";
   if (selection.kind === "imported") return "Imported";
   return "Bundled";
+}
+
+/** Whether a role is on its own bundled default (not another role's bundled face). */
+export function isRoleDefaultSelection(role: FontRole, selection: FontSelection): boolean {
+  return selection.kind === "bundled" && (!selection.role || selection.role === role);
+}
+
+/**
+ * The selection to apply to every role: a bundled role default borrows that
+ * role's face so "Use for all roles" never silently means "reset everything".
+ */
+export function selectionForAllRoles(role: FontRole, selection: FontSelection): FontSelection {
+  if (selection.kind === "bundled") {
+    return { kind: "bundled", role: selection.role ?? role };
+  }
+  return selection;
 }
 
 /* ----------------------------------------------------------- local validation */

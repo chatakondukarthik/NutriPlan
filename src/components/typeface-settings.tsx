@@ -8,6 +8,7 @@ import { ChevronRightIcon, InfoIcon } from "@/components/icons";
 import {
   FONT_ROLE_IDS,
   FONT_ROLE_INFO,
+  isRoleDefaultSelection,
   selectionLabel,
   selectionSourceLabel,
   type FontRole,
@@ -38,7 +39,9 @@ export function TypefaceSettings() {
   const [pickerRole, setPickerRole] = useState<FontRole | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
 
-  const customised = FONT_ROLE_IDS.some((role) => selections[role].kind !== "bundled");
+  const customised = FONT_ROLE_IDS.some(
+    (role) => !isRoleDefaultSelection(role, selections[role]),
+  );
 
   return (
     <div id="typefaces" className="mt-5 scroll-mt-24">

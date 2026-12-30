@@ -450,7 +450,7 @@ describe("Typefaces settings", () => {
     expect(fontStore.deletes).toEqual([]);
   });
 
-  it("applies a chosen face to all four roles and lets each role reset together", async () => {
+  it("applies a chosen face to all four roles after inline confirmation and lets each role reset together", async () => {
     const { user } = renderTypefaces();
     const dialog = await openPicker(user, "Headings");
     await user.click(within(dialog).getByRole("button", { name: /^Installed$/ }));
@@ -461,9 +461,20 @@ describe("Typefaces settings", () => {
     );
 
     await user.click(within(dialog).getByRole("button", { name: "Use for all roles" }));
+    expect(
+      within(dialog).getByText("Are you sure? Use Georgia for all four roles."),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "No, cancel" }));
+    expect(localStorage.getItem("np_font_display")).toBe("local:Georgia");
+    expect(localStorage.getItem("np_font_body")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Use for all roles" })).toHaveFocus();
+
+    await user.click(within(dialog).getByRole("button", { name: "Use for all roles" }));
+    await user.click(within(dialog).getByRole("button", { name: "Yes, use all" }));
     expect(within(dialog).getByRole("status")).toHaveTextContent(
       "Applied Georgia to all four roles.",
     );
+    expect(within(dialog).getByRole("button", { name: "Use for all roles" })).toHaveFocus();
     for (const key of [
       "np_font_display",
       "np_font_body",
@@ -493,6 +504,105 @@ describe("Typefaces settings", () => {
       expect(localStorage.getItem(key), key).toBeNull();
     }
     expect(document.documentElement.style.getPropertyValue("--ff-mono")).toBe("");
+  });
+
+  it("keeps Use for all roles enabled for every role and borrows a bundled default", async () => {
+    const { user } = renderTypefaces();
+    for (const label of ["Headings", "Body", "Numbers & stats", "Code & technical"]) {
+      const dialog = await openPicker(user, label);
+      expect(
+        within(dialog).getByRole("button", { name: "Use for all roles" }),
+      ).toBeEnabled();
+      await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    }
+
+    const dialog = await openPicker(user, "Headings");
+    await user.click(within(dialog).getByRole("button", { name: "Use for all roles" }));
+    expect(
+      within(dialog).getByText("Are you sure? Use Fraunces for all four roles."),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Yes, use all" }));
+
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "Applied Fraunces to all four roles.",
+    );
+    expect(localStorage.getItem("np_font_display")).toBeNull();
+    expect(localStorage.getItem("np_font_body")).toBe("bundled:display");
+    expect(localStorage.getItem("np_font_ledger")).toBe("bundled:display");
+    expect(localStorage.getItem("np_font_mono")).toBe("bundled:display");
+    expect(document.documentElement.style.getPropertyValue("--ff-display")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--ff-sans")).toBe(
+      "var(--ff-default-display)",
+    );
+    expect(document.documentElement.style.getPropertyValue("--ff-ledger")).toBe(
+      "var(--ff-default-display)",
+    );
+    expect(document.documentElement.style.getPropertyValue("--ff-mono")).toBe(
+      "var(--ff-default-display)",
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(
+      screen.getByRole("button", {
+        name: /Change Body font — currently Fraunces \(Bundled\)/,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset typefaces" })).toBeInTheDocument();
+
+    const bodyDialog = await openPicker(user, "Body");
+    expect(within(bodyDialog).getByText(/Bundled default from Headings/)).toBeInTheDocument();
+    expect(
+      within(bodyDialog).getByRole("button", { name: /^Bundled$/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers Reset to defaults in the picker with inline confirmation and keeps imported files", async () => {
+    const meta = seedFont();
+    localStorage.setItem("np_font_display", `imported:${meta.id}`);
+    localStorage.setItem("np_font_body", "local:Georgia");
+    const { user } = renderTypefaces();
+    await waitFor(() => expect(fontsMock.add).toHaveBeenCalledTimes(1));
+
+    const dialog = await openPicker(user, "Body");
+    const resetButton = within(dialog).getByRole("button", { name: "Reset to defaults" });
+    expect(resetButton).toBeEnabled();
+    await user.click(resetButton);
+    expect(
+      within(dialog).getByText("Are you sure? Reset all four roles to defaults."),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "No, cancel" }));
+    expect(localStorage.getItem("np_font_body")).toBe("local:Georgia");
+    expect(localStorage.getItem("np_font_display")).toBe(`imported:${meta.id}`);
+    expect(
+      within(dialog).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveFocus();
+
+    await user.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    await user.click(within(dialog).getByRole("button", { name: "Yes, reset" }));
+    expect(
+      within(dialog).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveFocus();
+    for (const key of [
+      "np_font_display",
+      "np_font_body",
+      "np_font_ledger",
+      "np_font_mono",
+    ]) {
+      expect(localStorage.getItem(key), key).toBeNull();
+    }
+    expect(document.documentElement.style.getPropertyValue("--ff-display")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--ff-sans")).toBe("");
+    expect(fontStore.deletes).toEqual([]);
+    expect(fontStore.entries.has(meta.id)).toBe(true);
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "All four roles reset to their bundled defaults. Imported fonts were kept.",
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Reset to defaults" }),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /^Imported/ }));
+    expect(await within(dialog).findByText("Work Sans")).toBeInTheDocument();
   });
 
   it("falls back to bundled when a stored imported font is missing", async () => {

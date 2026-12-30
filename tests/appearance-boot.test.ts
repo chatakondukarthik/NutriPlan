@@ -119,6 +119,19 @@ describe("APPEARANCE_BOOT", () => {
     );
   });
 
+  it("borrows another role's bundled default before first paint", () => {
+    const root = runBoot({
+      np_font_display: "bundled:display",
+      np_font_body: "bundled:display",
+      np_font_ledger: "bundled:ledger",
+      np_font_mono: "bundled:ledger",
+    });
+    expect(root.style.getPropertyValue("--ff-display")).toBe("");
+    expect(root.style.getPropertyValue("--ff-sans")).toBe("var(--ff-default-display)");
+    expect(root.style.getPropertyValue("--ff-ledger")).toBe("");
+    expect(root.style.getPropertyValue("--ff-mono")).toBe("var(--ff-default-ledger)");
+  });
+
   it("refuses malformed font values instead of writing them", () => {
     const root = runBoot({
       np_font_display: "local:",
@@ -127,6 +140,14 @@ describe("APPEARANCE_BOOT", () => {
       np_font_mono: "imported:bad id",
     });
     expect(root.style.properties.size).toBe(0);
+
+    const badBundled = runBoot({
+      np_font_display: "bundled:",
+      np_font_body: "bundled:unknown",
+      np_font_ledger: "bundled:__proto__",
+      np_font_mono: "bundled:constructor",
+    });
+    expect(badBundled.style.properties.size).toBe(0);
   });
 
   it("does not throw when storage or the document is blocked", () => {

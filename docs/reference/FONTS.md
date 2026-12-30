@@ -37,21 +37,27 @@ Each role has one `localStorage` key. The smaller, safer format is:
 
 | Value | Meaning |
 |---|---|
-| missing | Bundled default |
+| missing | The role's own bundled default |
+| `bundled:<role>` | Another role's bundled face (created by **Use for all roles** on a bundled face) |
 | `local:<family>` | An installed family name (up to 120 characters, no control characters) |
 | `imported:<id>` | An imported font record id (`[A-Za-z0-9_-]{1,80}`) |
 
-Anything else parses as bundled. Values are trimmed and validated before they
-are written. The pre-paint boot script in `src/lib/appearance-boot.ts` reads
-these keys from `localStorage` only and sets the role variable before the first
-paint, so a selected font does not flash the bundled face on reload. It never
-throws when storage is blocked.
+Anything else parses as the role's own bundled default. Values are trimmed and
+validated before they are written. The pre-paint boot script in
+`src/lib/appearance-boot.ts` reads these keys from `localStorage` only and sets
+the role variable before the first paint, so a selected font does not flash the
+bundled face on reload. It never throws when storage is blocked.
 
 A custom value always keeps the bundled default stack behind it:
 
 ```
 "<family>", var(--ff-default-<role>)
 ```
+
+A borrowed bundled face writes `var(--ff-default-<sourceRole>)` to the role; if
+the source role is the role itself the key is cleared instead. That keeps
+**Use for all roles** honest when the current role is on a bundled default: it
+applies that face to every role rather than silently resetting them.
 
 Installed family names are quoted and escaped (`\` and `"`) before they reach
 a CSS custom property. Imported families use a generated internal name,
@@ -132,9 +138,15 @@ is a best-effort request and never a requirement.
 - A hard refresh keeps selections in `localStorage` and imported bytes in
   IndexedDB. The boot script sets the role variable immediately; `FontProvider`
   then reads the referenced bytes and registers the `FontFace`.
-- **Reset typefaces** (or Appearance's **Reset to defaults**) clears the four
-  selection keys and returns roles to bundled defaults. It **keeps** imported
-  files in the library.
+- **Use for all roles** in the picker footer is enabled for every role,
+  including a role still on its bundled face. It turns into an inline
+  **Are you sure?** prompt with Yes/No actions (no pop-up) before copying the
+  face to all four roles.
+- **Reset to defaults** beside **Done** in the picker footer turns into an
+  inline fade-in Yes/No confirmation before clearing the four selection keys
+  and returning roles to their own bundled defaults. **Reset typefaces** in
+  Appearance and Appearance's **Reset to defaults** clear the same keys
+  directly. All of them **keep** imported files in the library.
 - Deleting an imported font removes both its metadata and bytes, unregisters
   its `FontFace`, and returns every role that used it to its bundled default
   with a notice. Deletion asks for confirmation first.
