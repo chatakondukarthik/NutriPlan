@@ -41,7 +41,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  forbidOnly: Boolean(process.env.CI),
+  // Retries still produce a trace and a "flaky" label, but they must not turn
+  // a nondeterministic test into a green CI run.
+  failOnFlakyTests: Boolean(process.env.CI),
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: deployedBaseURL ?? "http://127.0.0.1:4176",
     trace: "retain-on-failure",

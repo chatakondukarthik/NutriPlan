@@ -1,3 +1,4 @@
+import { browserStorage } from "@/lib/browser-storage";
 import { randomUUID } from "@/lib/random";
 import type { UsdaFood } from "@/lib/food-sources/usda";
 
@@ -26,17 +27,9 @@ interface ReceiptPayload {
 
 type ReceiptStore = Record<string, ReceiptPayload>;
 
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 function readStore(): ReceiptStore {
   try {
-    const raw = storage()?.getItem(STORE_KEY);
+    const raw = browserStorage()?.getItem(STORE_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : {};
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return parsed as ReceiptStore;
@@ -49,7 +42,7 @@ function writeStore(store: ReceiptStore): void {
   const entries = Object.entries(store)
     .filter(([, value]) => value && typeof value.exp === "number" && value.exp > Date.now())
     .slice(-MAX_RECEIPTS);
-  storage()?.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  browserStorage()?.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(entries)));
 }
 
 function isUsdaFood(value: unknown, fdcId: number): value is UsdaFood {
@@ -113,7 +106,7 @@ export function readUsdaReceipt(token: unknown, fdcId: number): UsdaFood | null 
 
 export function resetUsdaReceiptKeyForTests(): void {
   try {
-    storage()?.removeItem(STORE_KEY);
+    browserStorage()?.removeItem(STORE_KEY);
   } catch {
     // No storage in this environment.
   }

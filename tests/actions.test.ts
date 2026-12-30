@@ -438,10 +438,18 @@ describe("copyPlanDayAction", () => {
     // second row, so a non-transactional copy would leave the first behind.
     insertSourceEntry("copy-good", 0, 100);
     insertSourceEntry("copy-bad", 1, null);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const result = await actions.copyPlanDayAction(DAY, TARGET);
-    expect(result.ok).toBe(false);
-    expect(entriesInWeek(TARGET).filter((e) => e.day === TARGET)).toHaveLength(0);
+    try {
+      const result = await actions.copyPlanDayAction(DAY, TARGET);
+      expect(result.ok).toBe(false);
+      expect(entriesInWeek(TARGET).filter((e) => e.day === TARGET)).toHaveLength(0);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("[copyPlanDayAction] A planned food needs a positive weight."),
+      );
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
