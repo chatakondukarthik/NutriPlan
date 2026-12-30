@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TargetSettingsPanel } from "@/components/target-settings";
 import { fmt } from "@/lib/format";
+import { NUTRIENT_CODES } from "@/lib/nutrition/types";
 import { DEFAULT_PROFILE } from "@/lib/profile";
 import {
   DEFAULT_TARGET_RULES,
@@ -141,7 +142,9 @@ describe("thresholds", () => {
 describe("per-nutrient overrides", () => {
   it("reports how many targets are overridden", () => {
     setup({ ...DEFAULT_TARGET_RULES, overrides: { NA: 1800, SUGAR: 40 } });
-    expect(screen.getByText("2 of 18 targets overridden")).toBeInTheDocument();
+    expect(
+      screen.getByText(`2 of ${NUTRIENT_CODES.length} targets overridden`),
+    ).toBeInTheDocument();
   });
 
   it("sends an override and marks the row", async () => {

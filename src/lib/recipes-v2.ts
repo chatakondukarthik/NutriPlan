@@ -9,13 +9,12 @@
 
 import { addVersion, createRecipe, replaceVersion, getVersionOwner, getVersion, countVersionReferences } from "@/lib/db/recipes";
 import { computeRecipeGraph } from "@/lib/nutrition/graph-server";
-import { NUTRIENT_CODES, type NutrientCode } from "@/lib/nutrition/types";
 import { combine, perServing, scaleRollup, type Rollup } from "@/lib/nutrition/engine";
 import { cleanFoodLabel } from "@/lib/nutrition/graph-validate";
 import { cleanNote } from "@/lib/notes";
 import { normalizeInstructions } from "@/lib/text";
 import type { RecipeResult, BlockResult, YieldBasis } from "@/lib/nutrition/recipe";
-import type { Graph, GraphProcessNode, GraphNode } from "@/lib/nutrition/graph";
+import type { Graph, GraphProcessNode } from "@/lib/nutrition/graph";
 
 export interface GraphDraft {
   recipeId: string | null;
@@ -215,7 +214,6 @@ function buildComponentsFromGraph(
   }> = [];
 
   for (const [id, node] of result.perNode) {
-    const graphNode = byId.get(id)! as GraphProcessNode;
     const inputs: Array<{ foodId: string; grams: number; note?: string | null; label?: string | null }> = [];
     for (const edge of graph.edges) {
       if (edge.to !== id) continue;
@@ -258,8 +256,4 @@ function normalizeGraphNotes(graph: Graph): Graph {
     }),
     edges: graph.edges,
   };
-}
-
-export function perServingENERC(snapshot: GraphSnapshot): number | null {
-  return snapshot.perServing.totals.ENERC_KCAL;
 }

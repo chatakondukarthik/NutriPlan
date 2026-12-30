@@ -288,7 +288,4 @@ describe("persistence", () => {
     settings.resetTargetRules(personId);
     expect(settings.getTargetRules(personId)).toEqual(DEFAULT_TARGET_RULES);
   });
-
-  it("lets a person archive restore the setting", () => {
-  });
 });

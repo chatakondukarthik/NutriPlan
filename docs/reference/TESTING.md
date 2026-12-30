@@ -1,7 +1,7 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-29 — 125 files, 1,237 Vitest tests passing,
+**Last verified:** 2026-12-30 — 124 files, 1,219 Vitest tests passing,
 `tsc --noEmit` clean, static export green, 28 Playwright runs (14 cases)
 passing in Chromium and WebKit.
 
@@ -56,7 +56,7 @@ test files.
 
 | Area | Representative files | What is asserted |
 |---|---|---|
-| Nutrition engine | `tests/nutrition*.test.ts`, `tests/defaults.test.ts` | Omitted is `unknown`, never `0`; scaling; coverage; energy sanity; units and portions; household defaults and egg counts |
+| Nutrition engine | `tests/engine.test.ts`, `tests/units.test.ts`, `tests/recipe.test.ts`, `tests/defaults.test.ts` | Omitted is `unknown`, never `0`; scaling; coverage; energy sanity; units and portions; household defaults and egg counts |
 | Recipes | `tests/recipes*.test.ts`, `tests/graph-*.test.ts`, `tests/components/food-inspector.test.tsx` | Drafts, blocks, output weight, immutable versions, snapshots, conversion, custom ingredient names and food swaps |
 | Plan | `tests/plan*.test.ts`, `tests/targets.test.ts` | Calendar, rollups, pinned versions, day/week assessment, thresholds |
 | Profile and targets | `tests/profile*.test.ts`, `tests/targets.test.ts` | Mifflin/Katch–McArdle, pace, rails, overrides, persistence |

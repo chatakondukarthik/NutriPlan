@@ -10,7 +10,7 @@ import { pruneActivityLogs } from "@/lib/activity-retention";
 import { db } from "@/lib/db/client";
 import { requireUsdaKey } from "@/lib/food-sources/usda-key";
 import type { CapturedFoodInput } from "@/lib/captured-food";
-import { NUTRIENT_CODES, type NutrientCode } from "@/lib/nutrition/types";
+import type { NutrientCode } from "@/lib/nutrition/types";
 
 /**
  * Why FoodData Central was contacted. Unlike the AI cap, USDA quota is not
@@ -165,15 +165,11 @@ export const USDA_DATA_TYPES = [
   { value: "Branded", label: "Branded products" },
 ] as const;
 
-export type UsdaDataType = (typeof USDA_DATA_TYPES)[number]["value"];
-
 export const USDA_SORTS = [
   { value: "score", label: "Best match" },
   { value: "publishedDate", label: "Newest first" },
   { value: "description", label: "A–Z" },
 ] as const;
-
-export type UsdaSort = (typeof USDA_SORTS)[number]["value"];
 
 const DATA_TYPE_VALUES = new Set<string>(USDA_DATA_TYPES.map((t) => t.value));
 const SORT_VALUES = new Set<string>(USDA_SORTS.map((t) => t.value));

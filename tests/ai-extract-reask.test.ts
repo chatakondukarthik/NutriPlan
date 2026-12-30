@@ -200,7 +200,7 @@ describe("extractFoodFromText ladder", () => {
       basis: "per_100g",
       nutrients: { ENERC_KCAL: 344.63, PROCNT: 67, SUGAR: 1.19 },
     });
-    mockProvider((model, prompt) => {
+    mockProvider((_model, prompt) => {
       if (prompt.includes("misses printed nutrients")) return reply(FULL);
       return reply(PARTIAL);
     });
@@ -222,7 +222,7 @@ describe("extractFoodFromText ladder", () => {
       basis: "per_100g",
       nutrients: { ENERC_KCAL: 350 },
     });
-    mockProvider((model, prompt) => {
+    mockProvider((_model, prompt) => {
       if (prompt.includes("misses printed nutrients")) return reply(ONE);
       return reply(TWO);
     });

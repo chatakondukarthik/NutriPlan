@@ -295,7 +295,7 @@ describe("OpenCode advisory review", () => {
         apiKey: "gemini-test-key",
         model: "google/gemini-3.8-flash",
         binary: "opencode",
-        spawn: spawnStub((binary, args, options) => {
+        spawn: spawnStub((_binary, _args, options) => {
           capturedEnv = options.env;
           const config = JSON.parse(readFileSync(join(options.cwd, "opencode.json"), "utf8"));
           configModel = config.model;
@@ -586,7 +586,7 @@ describe("OpenCode advisory review", () => {
         fetchImpl: makeTriageFetch(),
         apiUrl: "https://api.github.test",
         binary: "opencode",
-        spawn: spawnStub((binary, args, options) => {
+        spawn: spawnStub((_binary, _args, options) => {
           capturedEnv = options.env;
           return {
             status: 0,
@@ -620,7 +620,7 @@ describe("OpenCode advisory review", () => {
         apiKey: "test-key",
         model: "opencode/test-model",
         binary: "opencode",
-        spawn: spawnStub((binary, args) => {
+        spawn: spawnStub((_binary, args) => {
           capturedPrompt = args[args.length - 1];
           return {
             status: 0,

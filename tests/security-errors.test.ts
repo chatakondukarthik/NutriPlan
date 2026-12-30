@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { redact, safeLogText, publicError, ownMessage, UserFacingError } from "@/lib/security/errors";
 import { rateLimit, resetRateLimits } from "@/lib/security/rate-limit";
 
@@ -172,7 +172,3 @@ describe("rateLimit", () => {
     }
   });
 });
-
-// Vitest globals are configured in this project; import defensively so the
-// spy calls above work even if globals are ever turned off.
-import { vi } from "vitest";

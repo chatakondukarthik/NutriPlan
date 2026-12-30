@@ -211,7 +211,6 @@ describe("diary: logging a recipe", () => {
 
     expect(addRecipeEntryAction).not.toHaveBeenCalled();
     expect(screen.getByText("Enter a positive number of servings.")).toBeInTheDocument();
-    expect(addRecipeEntryAction).not.toHaveBeenCalled();
   });
 });
 

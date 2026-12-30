@@ -622,13 +622,6 @@ export function getVersion(versionId: string): RecipeVersionDetail | undefined {
   };
 }
 
-export function countRecipes(): number {
-  const row = db.prepare("SELECT COUNT(*) AS count FROM recipes").get() as unknown as {
-    count: number;
-  };
-  return row.count;
-}
-
 /**
  * Every recipe version, in the shape the plan needs.
  *

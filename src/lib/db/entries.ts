@@ -153,18 +153,6 @@ export function countEntriesForPerson(personId: string): number {
   ).n;
 }
 
-/** Household-wide: deleting a recipe must see every person's diary. */
-export function countEntriesForRecipe(recipeVersionIds: string[]): number {
-  if (recipeVersionIds.length === 0) return 0;
-  const placeholders = recipeVersionIds.map(() => "?").join(",");
-  const row = db
-    .prepare(
-      `SELECT COUNT(*) AS n FROM entries WHERE recipe_version_id IN (${placeholders})`,
-    )
-    .get(...recipeVersionIds) as unknown as { n: number };
-  return row.n;
-}
-
 export function today(): string {
   // Local calendar day. Timezone handling is deliberately naive in S1.
   const now = new Date();

@@ -1,5 +1,5 @@
 import type { Food } from "@/lib/nutrition/types";
-import { toGrams, type GramResult, type Unit, unitsFor, parseUnitKey } from "@/lib/nutrition/units";
+import { toGrams, type GramResult, unitsFor, parseUnitKey } from "@/lib/nutrition/units";
 import { computeRecipe, type RecipeBlockInput, type RecipeResult } from "@/lib/nutrition/recipe";
 import type { RecipeDraft } from "@/lib/recipe-validate";
 import type { RecipeVersionDetail } from "@/lib/db/recipes";

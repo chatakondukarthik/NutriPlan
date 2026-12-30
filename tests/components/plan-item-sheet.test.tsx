@@ -24,11 +24,10 @@ describe("PlanItemSheet", () => {
             rollup: result,
           },
         ]}
-        period="day"
         dayLabel="Monday 9"
       />,
     );
 
-    expect(screen.getByText(/snapshot missing/i)).toBeTruthy();
+    expect(screen.getByText(/snapshot missing/i)).toBeInTheDocument();
   });
 });

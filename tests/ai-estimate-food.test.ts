@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
-import path from "node:path";
 
 // The estimate module imports the db client at module scope, so the throwaway
 // path must be set before any app imports evaluate.
@@ -15,7 +14,7 @@ vi.hoisted(async () => {
 
 import { estimateNutrients, type EstimateOptions } from "@/lib/ai/estimate-food";
 import type { Food } from "@/lib/nutrition/types";
-import { NUTRIENT_CODES, NUTRIENTS, type NutrientCode } from "@/lib/nutrition/types";
+import { NUTRIENT_CODES, type NutrientCode } from "@/lib/nutrition/types";
 
 function makeFood(overrides: Partial<Record<NutrientCode, { amount: number | null; status?: "known" | "estimated" | "unknown" }>> = {}): Food {
   const nutrients = {} as Food["nutrients"];

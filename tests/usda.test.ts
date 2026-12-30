@@ -31,8 +31,6 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-const PNG = Buffer.alloc(8, 1).toString("base64");
-
 let dir: string;
 let resetUsdaCache: typeof import("@/lib/food-sources/usda")["resetUsdaCache"];
 let previousDbPath: string | undefined;

@@ -3,7 +3,7 @@ import { pruneActivityLogs } from "@/lib/activity-retention";
 import { notifyDataChanged } from "@/lib/client-store";
 import { db } from "@/lib/db/client";
 import { readAiConfig, defaultAiConfig } from "./config";
-import { getKey, hasKey } from "./secrets";
+import { hasKey } from "./secrets";
 import { getAdapter } from "./adapters";
 import { safeLogText } from "@/lib/security/errors";
 import {
@@ -84,10 +84,6 @@ export function fallbackFor(config: AiConfig, capability: "text" | "vision"): Re
     return { provider: config.fallbackProvider, model: config.fallbackModel, baseUrl: config.fallbackBaseUrl };
   }
   return null;
-}
-
-export function isProviderConfigured(provider: string): boolean {
-  return hasKey(provider);
 }
 
 function dayStamp(): string {
@@ -225,8 +221,6 @@ function reserveCallSlot(cfg: AiConfig, request: ModelRequest, attempt: number):
 
 function finalizeCall(
   id: string,
-  cfg: AiConfig,
-  request: ModelRequest,
   result: ModelResponse | null,
   status: string,
   error: string | null,
@@ -278,11 +272,11 @@ export async function withAiBudget<T>(
   if (!slot) throw new Error("You have reached today's AI call limit. Raise it in Settings or try tomorrow.");
   try {
     const out = await fn();
-    finalizeCall(slot, config, probeRequest, null, "probe", null);
+    finalizeCall(slot, null, "probe", null);
     return out;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    finalizeCall(slot, config, probeRequest, null, "failed", message);
+    finalizeCall(slot, null, "failed", message);
     throw error;
   }
 }
@@ -349,7 +343,7 @@ export async function complete(
       usage.attempts += 1;
       try {
         const result = await adapter.complete(cfg, tracedRequest);
-        finalizeCall(slot, cfg, tracedRequest, result, "ok", null);
+        finalizeCall(slot, result, "ok", null);
         usage.promptTokens += result.promptTokens ?? 0;
         usage.completionTokens += result.completionTokens ?? 0;
         usage.latencyMs += result.latencyMs;
@@ -357,7 +351,7 @@ export async function complete(
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         const transient = /HTTP (429|500|502|503|529)/.test(err.message) || /timeout|aborted/i.test(err.message);
-        finalizeCall(slot, cfg, tracedRequest, null, "failed", err.message);
+        finalizeCall(slot, null, "failed", err.message);
         usage.failedAttempts += 1;
         lastError = err;
         if (!transient || i === backoffs.length) break;

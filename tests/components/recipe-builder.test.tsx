@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeBuilder } from "@/components/recipe-builder";
@@ -249,13 +249,15 @@ describe("recipe builder: mode switch", () => {
 
     await user.type(screen.getByRole("textbox", { name: /recipe name/i }), "Switch Test");
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      fireEvent.click(screen.getByRole("link", { name: /switch to the flow editor/i }));
 
-    fireEvent.click(screen.getByRole("link", { name: /switch to the flow editor/i }));
-
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringMatching(/discards your unsaved guided steps/i),
-    );
-    expect(screen.getByRole("textbox", { name: /recipe name/i })).toHaveValue("Switch Test");
-    confirm.mockRestore();
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringMatching(/discards your unsaved guided steps/i),
+      );
+      expect(screen.getByRole("textbox", { name: /recipe name/i })).toHaveValue("Switch Test");
+    } finally {
+      confirm.mockRestore();
+    }
   });
 });

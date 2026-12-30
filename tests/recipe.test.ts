@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeProfile } from "@/lib/nutrition/engine";
+import { emptyProfile, makeProfile } from "@/lib/nutrition/engine";
 import { computeRecipe, yieldNote } from "@/lib/nutrition/recipe";
 import { getSeedFood as getFood } from "@/lib/data/foods";
 
@@ -69,11 +69,21 @@ describe("recipe blocks", () => {
 
   it("does not let an ingredient without data suppress the others", () => {
     const result = computeRecipe(
-      [{ name: "All", inputs: [{ label: "onion", profile: onion, grams: 100 }, { label: "oil", profile: oil, grams: 10 }] }],
+      [
+        {
+          name: "All",
+          inputs: [
+            { label: "onion", profile: onion, grams: 100 },
+            { label: "oil", profile: oil, grams: 10 },
+            { label: "unknown", profile: emptyProfile(), grams: 50 },
+          ],
+        },
+      ],
       1,
     );
     expect(result.total.totals.ENERC_KCAL).toBeCloseTo(128.4, 5);
-    expect(result.total.status.ENERC_KCAL).toBe("known");
+    expect(result.total.coverage.ENERC_KCAL).toEqual({ known: 2, total: 3 });
+    expect(result.total.status.ENERC_KCAL).toBe("estimated");
   });
 });
 

@@ -57,9 +57,9 @@ describe("masterSystemBlock", () => {
   it("withMaster appends the block to the system turn", () => {
     const system = "Base rules.";
     expect(prompt.withMaster(system, "")).toBe(system);
-    expect(prompt.withMaster(system, "Be brief")).toContain("Base rules.");
-    expect(prompt.withMaster(system, "Be brief").indexOf("Be brief")).toBeGreaterThan(
-      system.length,
-    );
+    const withBlock = prompt.withMaster(system, "Be brief");
+    expect(withBlock.startsWith(system)).toBe(true);
+    expect(withBlock).toContain("<user-instructions>\nBe brief\n</user-instructions>");
+    expect(withBlock.indexOf("Be brief")).toBeGreaterThan(system.length);
   });
 });

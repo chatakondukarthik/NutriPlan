@@ -348,7 +348,10 @@ describe("confirmation", () => {
     await user.click(screen.getByRole("checkbox", { name: /I understand/ }));
     await user.click(screen.getByRole("button", { name: /Delete permanently/ }));
 
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That data is still used by Priya's diary entries.",
+    );
+    expect(screen.queryByText("Deleted.")).not.toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /Delete selected data/ })).toHaveFocus(),
     );
@@ -377,24 +380,6 @@ describe("confirmation", () => {
     expect(screen.getByRole("checkbox", { name: /Diary entries/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Saved default amounts/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Body profile/ })).toBeEnabled();
-  });
-
-  it("shows a server refusal without claiming success", async () => {
-    purgeDataAction.mockResolvedValue({
-      ok: false,
-      message: "That data is still used by Priya's diary entries. Clear those rows first.",
-      blocked: ["foods"],
-      blockers: [foodsBlocker()],
-      preview: householdPreview(),
-    });
-    const user = userEvent.setup();
-    render(<DataDeletionPanel initialPreview={householdPreview()} />);
-
-    await user.click(screen.getByRole("checkbox", { name: /Foods you created/ }));
-    // The UI blocks this locally; call the action through a UI that allows it
-    // by selecting the shared recipe category too (still blocked by diary).
-    await user.click(screen.getByRole("checkbox", { name: /Recipes/ }));
-    expect(screen.getByRole("button", { name: /Delete selected data/ })).toBeDisabled();
   });
 
   it("surfaces a warning when an evidence file could not be removed", async () => {

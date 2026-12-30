@@ -1119,7 +1119,6 @@ export function PlanBoard({
               <div className="mt-3">
                 <PlanItemSheet
                   items={sheetItems}
-                  period={period}
                   dayLabel={
                     period === "day"
                       ? `${weekdayShort(selectedDay)} ${dayOfMonth(selectedDay)}`

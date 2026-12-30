@@ -82,10 +82,12 @@ describe("clearBrowserCaches", () => {
   });
 
   it("still clears drafts when Cache Storage is absent", async () => {
+    localStorage.setItem("nutriplan-food-draft:create:new", "{}");
     localStorage.setItem("nutriplan-item-sheet-columns", "[]");
     localStorage.setItem("unrelated", "keep me");
 
     await expect(clearBrowserCaches()).resolves.toBeUndefined();
+    expect(localStorage.getItem("nutriplan-food-draft:create:new")).toBeNull();
     expect(localStorage.getItem("nutriplan-item-sheet-columns")).toBeNull();
     expect(localStorage.getItem("unrelated")).toBe("keep me");
   });

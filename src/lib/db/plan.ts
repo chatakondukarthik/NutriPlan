@@ -290,14 +290,3 @@ export function countPlanEntries(personId: string, planId: string): number {
     .get(planId, personId) as unknown as { count: number };
   return row.count;
 }
-
-/** Household-wide count for one person's plans; used by person deletion. */
-export function countPlanEntriesForPerson(personId: string): number {
-  const row = db
-    .prepare(
-      `SELECT COUNT(*) AS count FROM plan_entries
-        WHERE plan_id IN (SELECT id FROM plans WHERE person_id = ?)`,
-    )
-    .get(personId) as unknown as { count: number };
-  return row.count;
-}

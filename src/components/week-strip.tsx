@@ -17,7 +17,6 @@ export function WeekStrip({
 }) {
   const reduced = useReducedMotion();
   const values = days.map((d) => d.kcal ?? 0);
-  const max = Math.max(1, ...values);
   const target = Math.max(1, ...values.filter((v) => v > 0), 1200);
 
   return (

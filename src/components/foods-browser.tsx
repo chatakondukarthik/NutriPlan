@@ -18,8 +18,6 @@ import { ProvenanceChip } from "@/components/provenance-chip";
 import { foodOrigin, foodProvenance, type FoodOrigin } from "@/lib/provenance";
 import { NUTRIENT_CODES } from "@/lib/nutrition/types";
 
-const CATEGORIES = ["All", "Dairy", "Grains", "Vegetables", "Fruits", "Legumes", "Oils", "Nuts", "Meat", "Seafood", "Spices", "Beverages", "Custom"];
-
 /**
  * The rack now holds thousands of reference foods. Rendering every match would
  * put the whole table in the DOM at once, so the list pages in batches. The

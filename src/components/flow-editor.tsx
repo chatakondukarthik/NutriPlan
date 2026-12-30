@@ -21,10 +21,10 @@ import { saveGraphAction, saveGraphLayoutAction, estimateNodeDeltasAction, searc
 import { VersionDialog } from "@/components/version-dialog";
 import { searchFoods } from "@/lib/nutrition/food-search";
 import { mergeFoodLists, useFoodSearch } from "@/components/use-food-search";
-import { toGrams, fromGrams, unitsFor, parseUnitKey } from "@/lib/nutrition/units";
+import { toGrams, parseUnitKey } from "@/lib/nutrition/units";
 import { defaultAmountFor } from "@/lib/nutrition/defaults";
 import { labelAfterFoodSwap } from "@/lib/nutrition/food-label";
-import { computeGraph, type Graph, type GraphNode as EngineNode, type GraphProcessNode } from "@/lib/nutrition/graph";
+import { computeGraph, type Graph, type GraphProcessNode } from "@/lib/nutrition/graph";
 import type { Rollup } from "@/lib/nutrition/engine";
 import { cleanNote, MAX_NOTE_LENGTH } from "@/lib/notes";
 import { graphFromCanvas as buildGraph } from "@/lib/nutrition/graph-canvas";
@@ -119,7 +119,6 @@ function FlowEditorInner({
 }: FlowEditorProps & { aiAvailable: boolean }) {
   const [barCommand, setBarCommand] = useState<{ seq: number; prompt: string } | null>(null);
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
-  const replaceVersionId = versionId;
   const saveLabel = "Save recipe";
   const router = useRouter();
   const [name, setName] = useState(initialName);

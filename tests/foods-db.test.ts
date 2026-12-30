@@ -67,6 +67,8 @@ describe("captured foods round trip", () => {
 
     const result = foods.archiveCapturedFood(saved.food.id);
     expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/used in 1 place/);
+    expect(foods.getCapturedFood(saved.food.id)).toMatchObject({ name: "In use food" });
   });
 
   it("archives an unused food", () => {
@@ -85,8 +87,9 @@ describe("captured foods round trip", () => {
     foods.saveCapturedFood(a.food);
     const b = captured.prepareCapturedFood({ name: "Dup" });
     if (!b.ok) throw new Error("prep");
-    const result = foods.saveCapturedFood(b.food);
-    expect(result.ok).toBe(false);
+    expect(foods.saveCapturedFood(b.food).ok).toBe(false);
+    const allowed = foods.saveCapturedFood(b.food, { allowDuplicate: true });
+    expect(allowed.ok).toBe(true);
   });
 
   it("treats the same source and source code as one record, whatever its name", () => {
@@ -152,6 +155,6 @@ describe("deleteCapturedFood", () => {
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/used in 1 place/);
     // the food still exists
-    expect(foods.getCapturedFood(saved.food.id)).toBeDefined();
+    expect(foods.getCapturedFood(saved.food.id)).toMatchObject({ name: "In use delete check" });
   });
 });

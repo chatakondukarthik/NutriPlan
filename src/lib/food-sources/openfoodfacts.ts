@@ -5,7 +5,7 @@
  */
 
 import type { CapturedFoodInput } from "@/lib/captured-food";
-import { NUTRIENT_CODES, type NutrientCode } from "@/lib/nutrition/types";
+import type { NutrientCode } from "@/lib/nutrition/types";
 
 const OFF_NUTRIENT_MAP: Record<string, NutrientCode> = {
   "energy-kcal_100g": "ENERC_KCAL",

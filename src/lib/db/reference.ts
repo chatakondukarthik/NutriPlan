@@ -96,8 +96,6 @@ const CATEGORIES = [...new Set(FOODS.map((food) => food.category))].sort((a, b) 
   a.localeCompare(b, "en"),
 );
 
-export const STARTER_PACK_SIZE = PACK.foods.length;
-
 /** Every built-in food, in starter-pack order. Immutable for the session. */
 export function listReferenceFoods(): Food[] {
   return FOODS;
@@ -113,30 +111,4 @@ export function countReferenceFoods(): number {
 
 export function getReferenceFood(id: string): Food | undefined {
   return BY_ID.get(id);
-}
-
-/** Dataset identity and attribution, for diagnostics and the About screen. */
-export function referenceDatasetInfo(): {
-  id: string;
-  version: string;
-  attribution: string;
-  sources: ReferenceSource[];
-  foods: number;
-  path: string;
-} {
-  return {
-    id: `${PACK.id}+curated-staples`,
-    version: PACK.version,
-    attribution: `${PACK.attribution} Also includes ${SEED_FOODS.length} hand-entered household staples whose values have not been verified against a published table.`,
-    sources: [
-      ...PACK.sources,
-      {
-        name: "Curated household staples",
-        release: "hand-entered",
-        note: "Unverified values kept for Indian staples until an INDB/IFCT import replaces them.",
-      },
-    ],
-    foods: FOODS.length,
-    path: "bundled",
-  };
 }

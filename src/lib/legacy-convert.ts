@@ -6,7 +6,7 @@
  */
 
 import { db } from "@/lib/db/client";
-import { listRecipes, getVersion } from "@/lib/db/recipes";
+import { getVersion } from "@/lib/db/recipes";
 import { getFood } from "@/lib/db/foods";
 import { saveGraphDraft } from "@/lib/recipes-v2";
 

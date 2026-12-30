@@ -42,17 +42,23 @@ describe("EstimateWithAiButton", () => {
 
   it("renders disabled with reason when AI is off", () => {
     renderButton({ aiEnabled: false });
-    expect(screen.getByRole("button", { name: /estimate.*missing with ai/i })).toBeDisabled();
+    const button = screen.getByRole("button", { name: /estimate.*missing with ai/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "AI is turned off in Settings.");
   });
 
   it("renders disabled with reason when there is no key", () => {
     renderButton({ hasKey: false });
-    expect(screen.getByRole("button", { name: /estimate.*missing with ai/i })).toBeDisabled();
+    const button = screen.getByRole("button", { name: /estimate.*missing with ai/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Add an AI key in Settings first.");
   });
 
   it("renders complete state when there is nothing to fill", () => {
     renderButton({ missingCount: 0, missingCodes: [] });
-    expect(screen.getByRole("button", { name: /estimate.*missing with ai/i })).toBeDisabled();
+    const button = screen.getByRole("button", { name: /estimate 0 missing with ai/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Every nutrient is filled in.");
   });
 
   it("opens a modal instead of expanding in place", async () => {

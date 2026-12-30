@@ -248,10 +248,6 @@ export function targetsFor(profile: Profile, rules: TargetRules = DEFAULT_TARGET
   }));
 }
 
-export function targetMap(targets: Target[]): Map<NutrientCode, Target> {
-  return new Map(targets.map((target) => [target.code, target]));
-}
-
 /* ------------------------------------------------------------ assessment */
 
 export type AssessmentStatus = "unknown" | "low" | "met" | "high" | "neutral";
@@ -406,10 +402,6 @@ export function assessWeek(rollups: Rollup[], targets: Target[]): Assessment[] {
       redAt: target.redAt,
     };
   });
-}
-
-export function assessmentMap(assessments: Assessment[]): Map<NutrientCode, Assessment> {
-  return new Map(assessments.map((assessment) => [assessment.code, assessment]));
 }
 
 /** Targets for one guidance group, in vocabulary order. */

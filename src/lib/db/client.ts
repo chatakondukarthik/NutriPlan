@@ -347,7 +347,6 @@ const SCHEMA = `
 
 let nodeBackend: SqliteDatabase | null = null;
 let browserExport: (() => Uint8Array) | null = null;
-let building = false;
 
 /**
  * Node (tests, scripts): open the file synchronously on first use.
@@ -358,7 +357,6 @@ let building = false;
  */
 function nodeDatabase(): SqliteDatabase {
   if (nextBuildPhase) {
-    building = true;
     throw new Error("The database is only available in the browser at runtime.");
   }
   if (!nodeBackend) {

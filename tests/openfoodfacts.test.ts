@@ -111,7 +111,7 @@ describe("lookupBarcode", () => {
     expect(input.portions).toBeUndefined();
   });
 
-  it("returns null for a missing product, a failed request or a broken body", async () => {
+  it("returns null for a missing product or failed request and rejects a broken body", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
     fetchMock.mockResolvedValueOnce(
@@ -123,7 +123,7 @@ describe("lookupBarcode", () => {
     expect(await lookupBarcode("8901234567890")).toBeNull();
 
     fetchMock.mockResolvedValueOnce(new Response("not json", { status: 200 }));
-    await expect(lookupBarcode("8901234567890")).rejects.toThrow();
+    await expect(lookupBarcode("8901234567890")).rejects.toThrow(SyntaxError);
   });
 
   it("refuses a response over the size cap before parsing it", async () => {
@@ -141,10 +141,12 @@ describe("lookupBarcode", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       productResponse({ product_name: "Thing", nutriments: {} }),
     );
+    const timeout = vi.spyOn(AbortSignal, "timeout");
 
     await lookupBarcode("8901234567890");
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect((init.headers as Record<string, string>)["User-Agent"]).toMatch(/NutriPlan/);
-    expect(init.signal).toBeDefined();
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 });

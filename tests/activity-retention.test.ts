@@ -116,10 +116,6 @@ describe("activity log retention", () => {
     // would mark a freshly opened database dirty and prompt a pointless save.
     expect(callsToday()).toBe(2);
     expect(db.prepare("SELECT calls FROM ai_daily_usage WHERE day = ?").get(day)).toBeUndefined();
-
-    // The first real call seeds the durable counter (see claimDailySlot).
-    expect(callsToday()).toBe(2);
-    expect(db.prepare("SELECT calls FROM ai_daily_usage WHERE day = ?").get(day)).toBeUndefined();
   });
 
   it("does not let pruning reset the durable daily AI budget", () => {

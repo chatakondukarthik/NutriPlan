@@ -141,14 +141,6 @@ export function ArrowUpIcon(props: IconProps) {
   );
 }
 
-export function ArrowLeftRightIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M7 4 3 8l4 4M3 8h18M17 20l4-4-4-4M21 16H3" />
-    </Icon>
-  );
-}
-
 export function SparkleIcon(props: IconProps) {
   return (
     <Icon {...props}>

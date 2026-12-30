@@ -15,6 +15,7 @@ import {
   type Profile,
 } from "@/lib/profile";
 import { makeProfile, rollup } from "@/lib/nutrition/engine";
+import { NUTRIENT_CODES } from "@/lib/nutrition/types";
 import { assessDay, assessWeek, targetsFor } from "@/lib/targets";
 
 /**
@@ -133,7 +134,7 @@ describe("targetsFor", () => {
   });
 
   it("gives every tracked nutrient a target", () => {
-    expect(targetsFor(woman)).toHaveLength(18);
+    expect(targetsFor(woman).map((target) => target.code)).toEqual([...NUTRIENT_CODES]);
   });
 
   it("uses the sex-specific iron and calcium reference values", () => {

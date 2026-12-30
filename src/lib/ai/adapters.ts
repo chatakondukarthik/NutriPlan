@@ -1,4 +1,4 @@
-import type { AiConfig, ImagePart, ModelInfo, ModelRequest, ModelResponse, ProviderAdapter } from "./types";
+import type { ModelInfo, ProviderAdapter } from "./types";
 import { getKey, getKeyForHost } from "./secrets";
 import { assertOutboundUrl } from "@/lib/security/urls";
 import { redact, UserFacingError } from "@/lib/security/errors";
@@ -162,7 +162,7 @@ const gemini: ProviderAdapter = {
       latencyMs: Date.now() - start,
     };
   },
-  async listModels(config) {
+  async listModels() {
     const key = getKey("gemini");
     if (!key) throw new Error("No Gemini key configured.");
     const json = await fetchJson(
@@ -345,7 +345,7 @@ const anthropic: ProviderAdapter = {
       latencyMs: Date.now() - start,
     };
   },
-  async listModels(config) {
+  async listModels() {
     // Anthropic has no list endpoint; return a small known set.
     return [
       { id: "claude-sonnet-4-20250514", label: "Claude Sonnet 4", capabilities: ["text", "vision", "json"] },

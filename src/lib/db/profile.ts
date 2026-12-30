@@ -89,11 +89,3 @@ export function saveProfile(personId: string, profile: Profile): void {
     new Date().toISOString(),
   );
 }
-
-export function deleteProfile(personId: string): void {
-  db.prepare("DELETE FROM profile WHERE id = ?").run(personId);
-}
-
-export function hasProfile(personId: string): boolean {
-  return Boolean(db.prepare("SELECT 1 AS present FROM profile WHERE id = ?").get(personId));
-}

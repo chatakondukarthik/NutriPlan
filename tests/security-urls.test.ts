@@ -120,7 +120,10 @@ describe("checkUrlSyntax", () => {
     for (const url of ["", "   ", "not a url", "https://", "\u0000"]) {
       const r = checkUrlSyntax(url);
       expect(r.ok, JSON.stringify(url)).toBe(false);
-      expect(r.reason).toBeTruthy();
+      expect(
+        ["A base URL is required.", "That is not a valid URL."],
+        JSON.stringify(url),
+      ).toContain(r.reason);
     }
   });
 

@@ -46,10 +46,9 @@ describe("saveGraphDraft", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    expect(result.recipeId).toBeTruthy();
+    if (!result.ok || !result.recipeId) throw new Error("expected a saved recipe id");
 
-    const saved = recipes.getRecipe(result.recipeId!);
+    const saved = recipes.getRecipe(result.recipeId);
     expect(saved?.summary.name).toBe("Paneer curry");
     expect(saved?.versions[0].kcalPerServing).toBeGreaterThan(0);
   });
@@ -213,9 +212,21 @@ describe("saveGraphDraft", () => {
         edges: [{ id: "e", from: "curd", to: "hang" }],
       },
     });
-    expect(result.ok).toBe(true);
-    const saved = recipes.getRecipe(result.recipeId!);
-    expect(saved).toBeTruthy();
+    if (!result.ok || !result.recipeId) throw new Error("expected a saved recipe id");
+    const recipe = recipes.getRecipe(result.recipeId);
+    if (!recipe) throw new Error("saved recipe not found");
+    const version = recipes.getVersion(recipe.summary.currentVersionId!);
+    if (!version) throw new Error("saved version not found");
+    const snapshot = version.snapshot as unknown as {
+      total: { totals: Record<string, number | null> };
+      outputGrams: number | null;
+    };
+
+    // Curd seed data: 4.7 g carbs and 3.3 g fat per 100 g. Hung curd keeps
+    // 35% of the carbs and 98% of the fat; the discarded whey is excluded.
+    expect(snapshot.total.totals.CHOCDF).toBeCloseTo(4.7 * 0.35, 5);
+    expect(snapshot.total.totals.FAT).toBeCloseTo(3.3 * 0.98, 5);
+    expect(snapshot.outputGrams).toBe(70);
   });
 
   it("saves a measured intermediate step as partial yield, not a measured dish", () => {
@@ -289,19 +300,21 @@ describe("saveGraphDraft", () => {
         edges: [{ id: "e1", from: "f1", to: "p1" }],
       },
     });
-    expect(result.ok).toBe(true);
+    if (!result.ok || !result.recipeId) throw new Error("expected a saved recipe id");
 
-    const recipe = recipes.getRecipe(result.recipeId!)!;
+    const recipe = recipes.getRecipe(result.recipeId);
+    if (!recipe) throw new Error("saved recipe not found");
     const versionId = recipe.summary.currentVersionId;
-    expect(versionId).toBeTruthy();
-    const version = recipes.getVersion(versionId!)!;
+    if (!versionId) throw new Error("saved recipe has no current version");
+    const version = recipes.getVersion(versionId);
+    if (!version) throw new Error("saved version not found");
     const snapshot = version.snapshot as unknown as {
       graph: { nodes: Array<{ id: string; note?: string | null }> };
       blocks: Array<{ note?: string | null }>;
     };
 
-    expect(snapshot.graph.nodes.find((n) => n.id === "f1")!.note).toBe("pat dry");
-    expect(snapshot.graph.nodes.find((n) => n.id === "p1")!.note).toHaveLength(1000);
+    expect(snapshot.graph.nodes.find((n) => n.id === "f1")?.note).toBe("pat dry");
+    expect(snapshot.graph.nodes.find((n) => n.id === "p1")?.note).toHaveLength(1000);
 
     // The step note is exposed on the snapshot blocks the detail page reads.
     expect(snapshot.blocks[0].note).toHaveLength(1000);

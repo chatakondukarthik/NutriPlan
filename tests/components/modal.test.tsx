@@ -47,7 +47,10 @@ function LockHarness({ first, second }: { first: boolean; second: boolean }) {
 afterEach(() => {
   document.documentElement.style.overflow = "";
   document.body.style.overflow = "";
-  document.getElementById("manual-app-scroll")?.remove();
+  // Only remove the scroll pane a test attached directly to body; a rendered
+  // ModalHarness owns its #app-scroll and React cleanup removes it.
+  const appScroll = document.getElementById("app-scroll");
+  if (appScroll?.parentElement === document.body) appScroll.remove();
 });
 
 describe("Modal", () => {
@@ -101,7 +104,6 @@ describe("Modal", () => {
   it("keeps the scroll lock while nested dialogs are still open", () => {
     const appScroll = document.createElement("div");
     appScroll.id = "app-scroll";
-    appScroll.dataset.test = "manual-app-scroll";
     appScroll.style.overflow = "clip";
     document.body.appendChild(appScroll);
 

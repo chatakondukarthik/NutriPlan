@@ -62,27 +62,3 @@ export const ACCENT_PREVIEW: Record<Accent, string> = {
   plum: "oklch(0.47 0.13 330)",
   ember: "oklch(0.52 0.16 33)",
 };
-
-export function parseThemeSettings(input: {
-  mode?: string | null;
-  accent?: string | null;
-  motion?: string | null;
-  sound?: string | null;
-  transition?: string | null;
-}): ThemeSettings {
-  return {
-    mode: isMode(input.mode) ? input.mode : DEFAULT_THEME.mode,
-    accent: isAccent(input.accent) ? input.accent : DEFAULT_THEME.accent,
-    motion: input.motion == null ? DEFAULT_THEME.motion : input.motion !== "off",
-    sound: input.sound == null ? DEFAULT_THEME.sound : input.sound !== "off",
-    transition: input.transition == null ? DEFAULT_THEME.transition : input.transition !== "off",
-  };
-}
-
-function isMode(value: unknown): value is ThemeMode {
-  return typeof value === "string" && (THEME_MODES as readonly string[]).includes(value);
-}
-
-function isAccent(value: unknown): value is Accent {
-  return typeof value === "string" && (ACCENTS as readonly string[]).includes(value);
-}

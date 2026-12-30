@@ -8,8 +8,6 @@
  * <https://fdc.nal.usda.gov/api-key-signup.html>.
  */
 
-import { UserFacingError } from "@/lib/security/errors";
-
 const KEY = "nutriplan.usdaKey";
 
 function storage(): Storage | null {

@@ -77,10 +77,11 @@ describe("estimateNutrients with a selection", () => {
       codes: new Set(["PROCNT", "NA"]),
     });
 
-    expect(prompt).toContain("PROCNT");
-    expect(prompt).toContain("NA");
-    expect(prompt).not.toContain("VITC [");
-    expect(prompt).not.toContain("VITD");
+    expect(prompt).toContain("[PROCNT]");
+    expect(prompt).toContain("[NA]");
+    expect(prompt).not.toContain("[VITC]");
+    expect(prompt).not.toContain("[VITD]");
+    expect(result.fills).toHaveLength(2);
     expect(result.fills.map((fill) => fill.code)).toEqual(expect.arrayContaining(["PROCNT", "NA"]));
     expect(result.fills.map((fill) => fill.code)).not.toContain("VITC");
     expect(result.fills.map((fill) => fill.code)).not.toContain("ENERC_KCAL");
@@ -165,6 +166,7 @@ describe("fillAllWithAi with a selection", () => {
       nutrientCodes: [],
     });
     expect(calls).toBe(0);
+    expect(result.foodsEstimated).toBe(0);
     expect(result.nutritionEntries).toBe(0);
     const reloaded = saved.listFoods().find((food) => food.id === id)!;
     expect(reloaded.nutrients.NA.amount).toBeNull();

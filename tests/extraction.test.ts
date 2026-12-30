@@ -25,7 +25,7 @@ describe("parseProposal", () => {
   it("ignores unknown nutrient codes", () => {
     const p = parseProposal('{"name":"X","nutrients":{"ENERC_KCAL":100,"FOO":5}}');
     expect(p.nutrients?.ENERC_KCAL).toBe(100);
-    expect((p.nutrients as any)?.FOO).toBeUndefined();
+    expect(p.nutrients).not.toHaveProperty("FOO");
   });
 
   it("coerces string numbers, including label bounds and units", () => {

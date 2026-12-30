@@ -161,7 +161,7 @@ describe("roster", () => {
     expect(people.getPerson(a)?.displayName).toBe("Me");
   });
 
-  it("archives a person without deleting their rows", () => {
+  it("archives a person without deleting their rows or target rules", () => {
     seedPersonal(b);
 
     people.archivePerson(b);
@@ -170,6 +170,7 @@ describe("roster", () => {
     expect(people.listPeople().map((person) => person.id)).not.toContain(b);
     expect(people.listPeople({ includeArchived: true }).map((person) => person.id)).toContain(b);
     expect(entries.countEntriesForPerson(b)).toBe(1);
+    expect(settings.getTargetRules(b).amberOver).toBe(0.1);
 
     people.unarchivePerson(b);
     expect(people.getPerson(b)?.archivedAt).toBeNull();
