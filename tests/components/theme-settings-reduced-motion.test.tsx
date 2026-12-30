@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ThemeSettingsPanel } from "@/components/theme-settings";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FontProvider } from "@/components/font-provider";
 import { DEFAULT_THEME } from "@/lib/theme";
 
 const originalMatchMedia = window.matchMedia;
@@ -31,7 +32,9 @@ describe("theme preview reduced motion", () => {
 
     const { container } = render(
       <ThemeProvider initial={DEFAULT_THEME}>
-        <ThemeSettingsPanel />
+        <FontProvider>
+          <ThemeSettingsPanel />
+        </FontProvider>
       </ThemeProvider>,
     );
 

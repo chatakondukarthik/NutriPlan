@@ -55,6 +55,12 @@ One file, one owner:
 - `sql.js` runs SQLite inside the browser tab. The database lives in memory
   while the tab is open. A browser-local working copy in IndexedDB exists only
   so a reload can restore unsaved edits; it is not a second backup.
+- Appearance preferences (theme, motion, typography role selections) are stored
+  in `localStorage`. Font files imported in Settings → Appearance live in a
+  separate IndexedDB database (`nutriplan-fonts`), survive a hard refresh, and
+  are never written into the SQLite file or its backups. Clearing site data
+  removes imported fonts; deleting a font in the picker removes it from that
+  browser.
 - You choose the `.sqlite` file. Saving downloads a replacement, or overwrites
   the opened file in place when the browser supports the File System Access API
   (Chromium desktop).
@@ -128,6 +134,12 @@ details, local preview and troubleshooting.
   a lean-mass equation and gentle/steady/fast pace.
 - Switch light/dark/system, four accents and motion; the choice is stored in
   this browser and applied before paint.
+- Give Headings, Body, Numbers & stats and Code & technical their own
+  typefaces in Settings → Appearance: bundled defaults, installed fonts on this
+  device, or imported `.woff2`, `.woff`, `.ttf` or `.otf` files. Bundled faces
+  are self-hosted, imported files stay in this browser's IndexedDB library and
+  never enter the SQLite file, and the in-app Font guide covers trusted
+  sources, formats, licensing and making your own typeface.
 - Use your own AI keys and your own USDA FoodData Central key from Settings,
   with pop-up setup steps for Google Gemini, OpenRouter, GroqCloud, and USDA's
   no-signup demo or personal key. Calls go directly from your browser to the
@@ -144,6 +156,8 @@ details, local preview and troubleshooting.
 - No in-place saving outside Chromium desktop. Other browsers download a new
   copy that you replace yourself.
 - No archive ZIP. The SQLite file is the archive.
+- Imported fonts and appearance preferences are browser-local, not part of the
+  SQLite file, and do not sync between devices or browsers.
 - Live USDA search needs a key (USDA's no-signup `DEMO_KEY` or a free personal
   key). The bundled starter pack is intentionally small and does not cover every
   food.
@@ -200,10 +214,14 @@ one exception is deliberate: when you run a live USDA or AI request, your
 browser calls that provider directly with your own key.
 
 Keys are kept in `localStorage`, not in the SQLite file, so sharing the file
-does not share secrets. A compromised page or a malicious model response is
-still a risk; model output is treated as untrusted data. Read
-[`SECURITY.md`](SECURITY.md) and [`docs/security/`](docs/security/) before
-exposing the app or changing the CSP.
+does not share secrets. Imported font files are kept in browser IndexedDB,
+checked by extension, size, magic bytes and real `FontFace` loading before they
+are saved, and never fetched from a remote font host. A compromised page or a
+malicious model response is still a risk; model output is treated as untrusted
+data. Read [`SECURITY.md`](SECURITY.md) and
+[`docs/security/`](docs/security/) before exposing the app or changing the CSP.
+Typography storage and validation are documented in
+[`docs/reference/FONTS.md`](docs/reference/FONTS.md).
 
 Report a vulnerability privately via **Security → Report a vulnerability**.
 

@@ -8,9 +8,9 @@ for a personal, local-first app; accepted does not mean forgotten.
 ### R1 — A compromised device exposes the diary
 **Expires:** 2027-06-01
 **Why:** the SQLite file is readable by anyone who can read the user's disk,
-and the in-memory database, its IndexedDB working copy and `localStorage` are
-readable by a process or extension running as that user. A browser app cannot
-protect against its own host.
+and the in-memory database, its IndexedDB working copy, the IndexedDB font
+library and `localStorage` are readable by a process or extension running as
+that user. A browser app cannot protect against its own host.
 **Mitigation:** use full-disk encryption and a browser profile you trust. The
 file is opened explicitly. The browser working copy exists only for reload
 recovery, is not encrypted, and is removed by **Close** or clearing site data.
@@ -80,6 +80,21 @@ synced folder as the working copy.
 file, subject to the retention setting, and disappears with the file.
 **Mitigation:** the activity panel shows the local ledger. Keep a copy of the
 file if the history matters. There is no remote audit source to compare against.
+
+### R10 — Imported fonts and typography choices are browser-local
+**Expires:** 2027-06-01
+**Why:** imported font bytes live in the IndexedDB `nutriplan-fonts` library
+and role selections in `localStorage`; neither is included in the SQLite file,
+its portable backups or any sync. Clearing site data, browser eviction under
+storage pressure or ending a private session removes them, and another browser
+or device starts from the bundled defaults. Font files are usually licensed
+rather than owned, so a copy kept in browser storage is also subject to the
+user's licence terms.
+**Mitigation:** the UI explains the storage location, reset-versus-delete
+behaviour and the 25 MB/100 MB limits; the first import requests persistent
+storage best-effort; the Font guide tells people to check each licence and keep
+their own copy of a font file they import. Re-import from the original file if
+site data is cleared.
 
 ## Open gaps
 

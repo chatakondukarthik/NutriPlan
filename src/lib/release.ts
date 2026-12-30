@@ -37,6 +37,27 @@ export interface ReleaseNote {
 /** Newest first. The first entry is what the release dialog shows. */
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: "0.5.0",
+    date: "2026-12-30",
+    title: "Set your own type",
+    summary:
+      "Appearance now lets headings, body text, numbers and code each use their own typeface — bundled, installed, or imported from a font file.",
+    details: [
+      "Settings → Appearance → Typefaces now has four independent roles: Headings, Body, Numbers & stats and Code & technical. Each role can keep its bundled face, use a font already installed on this device (scan where the browser allows it, or type the family name), or import a .woff2, .woff, .ttf or .otf file. Imported files stay in this browser's local font library, survive a hard refresh, and never enter your SQLite file. Reset typefaces returns the roles to their bundled defaults and keeps your imported files until you delete them.",
+      "The new Font guide — one click from Appearance or the font picker — points to trusted places to download fonts, explains which files NutriPlan can read and how to unzip a family, covers licensing, and walks through commissioning a typeface or making and compressing one yourself with tools such as FontForge, Glyphs, FontLab or fonttools. If a chosen font is missing or broken, that role falls back to its bundled default instead of breaking the page. NutriPlan still never downloads fonts from the internet.",
+    ],
+    changes: [
+      "Choose a separate typeface for Headings, Body, Numbers & stats and Code & technical in Settings → Appearance.",
+      "Use a font already installed on this device or import a .woff2, .woff, .ttf or .otf file; imported files live only in this browser and never enter the SQLite file.",
+      "Missing or broken choices fall back to the bundled default, and Reset typefaces keeps imported files until you delete them.",
+      "Open the Font guide for trusted sources, format steps, licensing and how to commission or make your own typeface.",
+    ],
+    links: [
+      { label: "Choose typefaces", href: "/settings#typefaces" },
+      { label: "See what is stored", href: "/about#what-is-stored" },
+    ],
+  },
+  {
     version: "0.4.0",
     date: "2026-12-28",
     title: "Find your keys",

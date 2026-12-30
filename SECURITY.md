@@ -23,7 +23,8 @@ by pulling `main`.
 
 **In scope:** anything in this repository — the static Next.js app, the
 file-open/save lifecycle, the SHA-256 conflict check, the SQLite WASM build,
-the service worker, AI/USDA key handling, and the build/deploy configuration.
+the service worker, AI/USDA key handling, imported font validation and the
+browser-local font library, and the build/deploy configuration.
 
 **Out of scope:**
 
@@ -32,8 +33,9 @@ the service worker, AI/USDA key handling, and the build/deploy configuration.
   or host-compromise issue, not a missing login.
 - **The user's own file and device.** A person who can read the `.sqlite` file
   can read the diary. A process or extension running as that user can read
-  `localStorage` keys. That is the modelled trust boundary; use disk encryption
-  and a browser profile you trust — see
+  `localStorage` keys and the browser's IndexedDB stores, including the imported
+  font library. That is the modelled trust boundary; use disk encryption and a
+  browser profile you trust — see
   [`docs/security/RESIDUAL-RISKS.md`](docs/security/RESIDUAL-RISKS.md).
 - **External providers you configure.** When you run a live USDA or AI request,
   your browser sends it directly to that provider with your key. Their handling
@@ -104,6 +106,15 @@ protection, Actions permissions and code-scanning registration — are listed in
 - **Errors are user-facing, not debug dumps.** Messages name the missing key or
   the next step without printing provider bodies or secrets
   (`src/lib/security/errors.ts`).
+- **Custom fonts stay local and are treated as untrusted files.** Appearance
+  stores role choices in `localStorage` and imported font bytes in the separate
+  IndexedDB `nutriplan-fonts` database, never in the SQLite file or its backups.
+  Imports are limited to `.woff2`, `.woff`, `.ttf` and `.otf`, checked by
+  extension, size, magic bytes and real `FontFace` loading, and capped at 25 MB
+  per file / 100 MB per library; SVG, EOT and TTC files are refused. CSS family
+  names are generated internally rather than taken from the uploaded file name.
+  No remote font host is fetched at runtime and `font-src` stays `'self' data:`
+  — see [`docs/reference/FONTS.md`](docs/reference/FONTS.md).
 - **Saves refuse silent overwrites.** Each save compares the SHA-256 read at
   open with the file on disk, and two tabs coordinate through Web Locks and a
   BroadcastChannel. A newer schema is refused before any write.

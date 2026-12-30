@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeSettingsPanel } from "@/components/theme-settings";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FontProvider } from "@/components/font-provider";
 import {
   ACCENTS,
   ACCENT_LABELS,
@@ -24,7 +25,9 @@ afterEach(() => {
 function renderPanel(overrides: Partial<ThemeSettings> = {}) {
   return render(
     <ThemeProvider initial={{ ...DEFAULT_THEME, ...overrides }}>
-      <ThemeSettingsPanel />
+      <FontProvider>
+        <ThemeSettingsPanel />
+      </FontProvider>
     </ThemeProvider>,
   );
 }

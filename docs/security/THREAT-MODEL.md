@@ -13,7 +13,8 @@ file, the keys or the browser session?"
 | Food, recipe, plan and diary rows | Health and dietary history; personal by nature |
 | The user-chosen `.sqlite` file | The whole database and the backup |
 | The IndexedDB working copy | A browser-local copy of the open database for reload recovery |
-| `localStorage` keys | AI and USDA provider keys, billed to the owner |
+| The IndexedDB font library | Imported font files and typography preferences; not household data |
+| `localStorage` keys | AI and USDA provider keys, billed to the owner; appearance and typography selections |
 | The browser session / origin | Anyone with it can act as the owner and read the keys |
 | The deployed static bundle | A tampered bundle can read everything the app can |
 
@@ -24,7 +25,7 @@ file, the keys or the browser session?"
 │ Device + OS user account (the real boundary)                 │
 │  ┌────────────────────────────────────────────────────────┐  │
 │  │ Browser profile                                        │  │
-│  │  localStorage keys   IndexedDB handle + working copy    │  │
+│  │  localStorage keys   IndexedDB working copy + fonts     │  │
 │  │  service worker                                        │  │
 │  │  ┌──────────────────────────────────────────────────┐  │  │
 │  │  │ App origin (static JS)                            │  │  │
@@ -47,7 +48,7 @@ file, the keys or the browser session?"
    process under the same account can read the file and browser storage.
 2. **Browser origin** — the CSP and dependency set protect the app's own
    JavaScript; any script on the origin can read `localStorage`, the in-memory
-   database and its IndexedDB working copy.
+   database, its IndexedDB working copy and the browser-local font library.
 3. **Static host** — must serve the files the build produced. A host compromise
    is a supply-chain compromise.
 4. **External provider** — receives only the request the user explicitly makes,
@@ -64,6 +65,7 @@ file, the keys or the browser session?"
 - A malformed database file, unknown schema, or hand-edited row.
 - A save conflict with another tab, a text editor or a sync client.
 - A malformed CSV or oversized input.
+- A malformed, spoofed, oversized or hostile imported font file.
 - A dependency advisory.
 - A stale service worker serving an old bundle.
 
@@ -84,20 +86,24 @@ The `.sqlite` file is the whole diary, and browser keys are readable by the OS
 user. There is no in-app password.
 
 **Controls:** the file is never uploaded; keys stay in `localStorage` and are
-not exported in the file; the IndexedDB working copy exists only for reload
-recovery and is removed by **Close** or clearing site data; the UI is explicit
-about what leaves the device.
+not exported in the file; imported fonts stay in the separate IndexedDB
+`nutriplan-fonts` library and never enter the SQLite file or its backups; the
+IndexedDB working copy exists only for reload recovery and is removed by
+**Close** or clearing site data; the UI is explicit about what leaves the
+device.
 **Residual:** disk encryption and a trusted browser profile are the real
-controls. See `RESIDUAL-RISKS.md` R1 and R4.
+controls. See `RESIDUAL-RISKS.md` R1, R4 and R10.
 
 ### T2 — XSS or a compromised dependency reads keys and data
-Any script on the origin can read `localStorage`, the open database and its
-IndexedDB working copy.
+Any script on the origin can read `localStorage`, the open database, its
+IndexedDB working copy and the imported font library.
 
 **Controls:** a small dependency set, a strict CSP, no third-party scripts, no
 `dangerouslySetInnerHTML` for user or model text, and React escaping by default.
 `'unsafe-inline'` is required by the static export, so review every new script
-source. See `RESIDUAL-RISKS.md` R5.
+source. Imported family names are generated internally (`npfont-<id>`) and
+local family names are validated, quoted and escaped before becoming CSS values.
+See `RESIDUAL-RISKS.md` R5.
 
 ### T3 — AI key exfiltration through a custom `baseUrl`
 The AI layer posts a stored key to a user-supplied URL. Changing the URL could
@@ -177,6 +183,22 @@ CSP and `_headers` in the repository, and prefer a host with deployment history
 and access control. **Residual:** same-origin integrity cannot be verified by
 the browser without a signed update channel.
 
+### T12 — Malformed or hostile imported font file
+A renamed non-font, a corrupt or oversized font, or a font container carrying
+more than a single face could exhaust storage, break the UI, or inject CSS or
+script through a crafted name or legacy format.
+
+**Controls:** only `.woff2`, `.woff`, `.ttf` and `.otf` are accepted; SVG, EOT
+and TTC files are refused. Extension, file size (25 MB per file, 100 MB per
+library), magic bytes and an actual `FontFace.load()` must all pass before
+saving. Imported families use a generated `npfont-<id>` CSS name rather than
+the uploaded file name, and local family names are trimmed, length-capped,
+rejected if they contain control characters, and CSS-escaped. Bytes live in
+the separate IndexedDB library and are never parsed as application code or
+written to SQLite. Quota, blocked-IndexedDB and font-load failures are visible
+and fall back to the bundled face. See `SEC-INP-03` and
+`docs/reference/FONTS.md`.
+
 ## Assumptions
 
 - The OS account is not shared and the disk is encrypted.
@@ -184,4 +206,5 @@ the browser without a signed update channel.
 - The static host serves the reviewed build over HTTPS.
 - AI/USDA keys are entered by the owner and can be revoked at the provider.
 - A user who shares a `.sqlite` file understands that it contains the whole
-  diary, while `localStorage` keys do not travel with it.
+  diary, while `localStorage` keys, appearance preferences and imported fonts
+  do not travel with it.

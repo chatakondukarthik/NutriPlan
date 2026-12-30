@@ -102,6 +102,11 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
   object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
+`font-src 'self' data:` also covers custom fonts: bundled faces are exported
+under `/_next/static/`, and files imported through Settings → Appearance are
+loaded from IndexedDB as in-memory `FontFace` objects rather than fetched from a
+remote host, so the CSP does not need a third-party font origin.
+
 Why the two usually-unwanted directives are present:
 
 - **`script-src 'unsafe-inline'`** — a static export embeds the RSC payload in
