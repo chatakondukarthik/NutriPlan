@@ -1,3 +1,4 @@
+import { browserStorage } from "@/lib/browser-storage";
 import { defaultPersonId, getPerson, type Person } from "@/lib/db/people";
 
 /**
@@ -13,7 +14,7 @@ const ACTIVE_PERSON_KEY = "np_person";
 
 function readStoredPersonId(): string | undefined {
   try {
-    return globalThis.localStorage?.getItem(ACTIVE_PERSON_KEY) ?? undefined;
+    return browserStorage()?.getItem(ACTIVE_PERSON_KEY) ?? undefined;
   } catch {
     return undefined;
   }
@@ -47,7 +48,7 @@ export function setActivePerson(personId: string): void {
   if (!person) throw new Error("That person no longer exists.");
   if (person.archivedAt) throw new Error("That person is archived.");
   try {
-    globalThis.localStorage?.setItem(ACTIVE_PERSON_KEY, person.id);
+    browserStorage()?.setItem(ACTIVE_PERSON_KEY, person.id);
   } catch {
     // Private-mode storage failures fall back to the default person.
   }

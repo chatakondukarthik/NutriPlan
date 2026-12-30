@@ -1,3 +1,4 @@
+import { browserStorage } from "@/lib/browser-storage";
 import { APP_VERSION } from "./release";
 
 /**
@@ -9,17 +10,9 @@ import { APP_VERSION } from "./release";
  */
 export const RELEASE_SEEN_KEY = "nutriplan.seenRelease";
 
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function readSeenRelease(): string | null {
   try {
-    const value = storage()?.getItem(RELEASE_SEEN_KEY)?.trim();
+    const value = browserStorage()?.getItem(RELEASE_SEEN_KEY)?.trim();
     return value ? value : null;
   } catch {
     return null;
@@ -32,7 +25,7 @@ export function hasUnseenRelease(version = APP_VERSION): boolean {
 
 export function markReleaseSeen(version = APP_VERSION): void {
   try {
-    storage()?.setItem(RELEASE_SEEN_KEY, version);
+    browserStorage()?.setItem(RELEASE_SEEN_KEY, version);
   } catch {
     // Private-mode storage failure only means the note may show again.
   }

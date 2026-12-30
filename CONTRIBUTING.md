@@ -147,9 +147,11 @@ npm audit
 
 `npm run check:public` catches local-only or secret-looking paths before they
 are committed. The pre-commit hook runs the staged variant automatically.
-`npm run test:e2e` needs `out/`, so run `npm run build` first. The suite covers
-Chromium and WebKit; Firefox is opt-in with `PLAYWRIGHT_FIREFOX=1` on machines
-where its bundled build launches.
+`npm test` fails on unexpected `console.*` output and Node process warnings;
+assert intentional error logs with a spy. `npm run test:e2e` needs `out/`, so
+run `npm run build` first. The suite covers Chromium and WebKit, fails on flaky
+retries, forbids `.only` on CI, and Firefox is opt-in with
+`PLAYWRIGHT_FIREFOX=1` on machines where its bundled build launches.
 
 For a public-repository check, also inspect the exact diff and the ignored
 files:

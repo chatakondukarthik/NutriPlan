@@ -22,6 +22,8 @@
  * key or drop its binding.
  */
 
+import { browserStorage } from "@/lib/browser-storage";
+
 interface SecretsFile {
   keys: Record<string, string>;
   /** Legacy (pre-multi-host) binding map. Read only; never written now. */
@@ -29,14 +31,6 @@ interface SecretsFile {
 }
 
 const SECRETS_KEY = "nutriplan.aiSecrets";
-
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
 
 function boundKey(provider: string, host: string): string {
   return `${provider}@${host.toLowerCase()}`;
@@ -70,7 +64,7 @@ function normalize(raw: unknown): SecretsFile {
 
 function readSecretsFile(): SecretsFile {
   try {
-    const raw = storage()?.getItem(SECRETS_KEY);
+    const raw = browserStorage()?.getItem(SECRETS_KEY);
     return raw ? normalize(JSON.parse(raw)) : { keys: {}, hosts: {} };
   } catch {
     return { keys: {}, hosts: {} };
@@ -78,7 +72,7 @@ function readSecretsFile(): SecretsFile {
 }
 
 function writeSecretsFile(secrets: SecretsFile): void {
-  storage()?.setItem(SECRETS_KEY, JSON.stringify(secrets));
+  browserStorage()?.setItem(SECRETS_KEY, JSON.stringify(secrets));
 }
 
 /** Keys only, for callers that do not need the host binding. */

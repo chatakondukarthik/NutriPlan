@@ -1,3 +1,4 @@
+import { browserStorage } from "@/lib/browser-storage";
 import type { AiConfig } from "./types";
 
 /**
@@ -11,17 +12,9 @@ import type { AiConfig } from "./types";
 
 const CONFIG_KEY = "nutriplan.aiConfig";
 
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function readAiConfig(): AiConfig | null {
   try {
-    const raw = storage()?.getItem(CONFIG_KEY);
+    const raw = browserStorage()?.getItem(CONFIG_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as AiConfig;
   } catch {
@@ -30,7 +23,7 @@ export function readAiConfig(): AiConfig | null {
 }
 
 export function writeAiConfig(config: AiConfig): void {
-  storage()?.setItem(CONFIG_KEY, JSON.stringify(config));
+  browserStorage()?.setItem(CONFIG_KEY, JSON.stringify(config));
 }
 
 export function defaultAiConfig(): AiConfig {

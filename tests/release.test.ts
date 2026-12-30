@@ -97,7 +97,7 @@ describe("release metadata", () => {
 describe("release seen marker", () => {
   it("shows an unseen version and remembers the one that was read", () => {
     const storage = memoryStorage();
-    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("window", { localStorage: storage });
 
     expect(readSeenRelease()).toBeNull();
     expect(hasUnseenRelease()).toBe(true);
@@ -110,28 +110,28 @@ describe("release seen marker", () => {
   });
 
   it("treats a different version as unseen again", () => {
-    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal("window", { localStorage: memoryStorage() });
     markReleaseSeen("0.1.0");
 
     expect(hasUnseenRelease("0.2.0")).toBe(true);
     expect(hasUnseenRelease("0.1.0")).toBe(false);
   });
 
-  it("ignores blank or unavailable storage", () => {
+  it("ignores blank storage", () => {
     const storage = memoryStorage();
     storage.setItem(RELEASE_SEEN_KEY, "   ");
-    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("window", { localStorage: storage });
 
     expect(readSeenRelease()).toBeNull();
     expect(hasUnseenRelease()).toBe(true);
   });
 
-  it("degrades when storage throws", () => {
-    vi.stubGlobal("localStorage", {
-      getItem() {
-        throw new Error("blocked");
-      },
-      setItem() {
+  it("degrades when there is no window or storage throws", () => {
+    expect(readSeenRelease()).toBeNull();
+    expect(hasUnseenRelease()).toBe(true);
+
+    vi.stubGlobal("window", {
+      get localStorage() {
         throw new Error("blocked");
       },
     });

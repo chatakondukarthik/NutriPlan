@@ -8,19 +8,13 @@
  * <https://fdc.nal.usda.gov/api-key-signup.html>.
  */
 
-const KEY = "nutriplan.usdaKey";
+import { browserStorage } from "@/lib/browser-storage";
 
-function storage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
+const KEY = "nutriplan.usdaKey";
 
 export function getUsdaKey(): string | null {
   try {
-    const value = storage()?.getItem(KEY)?.trim();
+    const value = browserStorage()?.getItem(KEY)?.trim();
     return value ? value : null;
   } catch {
     return null;
@@ -30,8 +24,8 @@ export function getUsdaKey(): string | null {
 export function setUsdaKey(value: string | null): void {
   try {
     const trimmed = value?.trim();
-    if (!trimmed) storage()?.removeItem(KEY);
-    else storage()?.setItem(KEY, trimmed);
+    if (!trimmed) browserStorage()?.removeItem(KEY);
+    else browserStorage()?.setItem(KEY, trimmed);
   } catch {
     // Private-mode storage failure is reported by the next request.
   }
