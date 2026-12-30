@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 /**
  * A tiny change signal for a client-rendered database.
@@ -60,21 +60,4 @@ export function useDataVersion(): number {
 export function useDbData<T>(read: () => T, deps: readonly unknown[] = []): T {
   const dataVersion = useDataVersion();
   return useMemo(read, [dataVersion, ...deps]);
-}
-
-/** Announce a change from a component that does not import an action. */
-export function useNotifyDataChanged(): () => void {
-  return notifyDataChanged;
-}
-
-/** Keep the tab title honest after a change; also gives tests a mount hook. */
-export function useCrossTabRefresh(callback: () => void): void {
-  useEffect(() => {
-    const listener = () => callback();
-    listeners.add(listener);
-    ensureChannel();
-    return () => {
-      listeners.delete(listener);
-    };
-  }, [callback]);
 }

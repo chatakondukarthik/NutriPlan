@@ -256,10 +256,6 @@ export async function openBrowserDatabase(bytes?: Uint8Array): Promise<{
   return { database: adapter, exportBytes: () => adapter.export() };
 }
 
-export function canUseSqlite(): boolean {
-  return active !== null;
-}
-
 /** True in a real browser (not jsdom or the build process). */
 export function isBrowserRuntime(): boolean {
   return (

@@ -303,7 +303,7 @@ describe("estimateFoodNutrientsAction activity", () => {
     const result = await actions.estimateFoodNutrientsAction(saved.food.id, ["ENERC_KCAL"]);
 
     expect(result.ok).toBe(true);
-    expect(groupId).toBeTruthy();
+    if (!groupId) throw new Error("expected the food-estimate mock to run");
     expect(result.activity).toMatchObject({
       aiAttempts: 1,
       groups: [{ groupId, purpose: "food-estimate" }],

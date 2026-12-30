@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
   ModalBody,
@@ -25,13 +25,11 @@ const MAX_COLUMNS = 6;
 
 export function PlanItemSheet({
   items,
-  period,
   dayLabel,
   onCopy,
   onRemove,
 }: {
   items: SheetItem[];
-  period: "day" | "week";
   dayLabel: string;
   onCopy?: (id: string) => void;
   onRemove?: (id: string) => void;
@@ -54,13 +52,6 @@ export function PlanItemSheet({
   useEffect(() => {
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(columns)); } catch { /* ignore */ }
   }, [columns]);
-
-  const coverage = useMemo(() => {
-    for (const item of items) {
-      if (item.rollup) return true;
-    }
-    return false;
-  }, [items]);
 
   if (items.length === 0) return null;
 

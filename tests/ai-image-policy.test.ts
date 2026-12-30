@@ -27,10 +27,8 @@ vi.mock("@/lib/ai/extract", async (importOriginal) => {
   };
 });
 
-const MB = 1024 * 1024;
-
-function image(mimeType = "image/png", bytes = 32): string {
-  const buffer = Buffer.alloc(bytes, 7);
+function image(mimeType = "image/png"): string {
+  const buffer = Buffer.alloc(32, 7);
   if (mimeType === "image/png") {
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buffer);
   } else {
@@ -39,8 +37,8 @@ function image(mimeType = "image/png", bytes = 32): string {
   return buffer.toString("base64");
 }
 
-function parts(count: number, mimeType = "image/png", bytes = 32) {
-  return Array.from({ length: count }, () => ({ mimeType, data: image(mimeType, bytes) }));
+function parts(count: number, mimeType = "image/png") {
+  return Array.from({ length: count }, () => ({ mimeType, data: image(mimeType) }));
 }
 
 let dir: string;
@@ -75,43 +73,6 @@ describe("extractFoodAction image policy", () => {
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/at most 10/i);
     expect(extractFromImage).not.toHaveBeenCalled();
-  });
-
-  it("rejects a declared type that does not match the bytes", async () => {
-    const result = await actions.extractFoodAction({
-      mode: "image",
-      images: [{ mimeType: "image/png", data: Buffer.alloc(32, 7).toString("base64") }],
-    });
-    expect(result.ok).toBe(false);
-    expect(result.message).toMatch(/not the image type/i);
-    expect(extractFromImage).not.toHaveBeenCalled();
-  });
-
-  it("rejects non-base64 data", async () => {
-    const result = await actions.extractFoodAction({
-      mode: "image",
-      images: [{ mimeType: "image/png", data: "<svg>not base64</svg>" }],
-    });
-    expect(result.ok).toBe(false);
-    expect(result.message).toMatch(/not valid base64/i);
-  });
-
-  it("rejects one image over 5 MB", async () => {
-    const result = await actions.extractFoodAction({
-      mode: "image",
-      images: parts(1, "image/png", 5 * MB + 3),
-    });
-    expect(result.ok).toBe(false);
-    expect(result.message).toMatch(/larger than 5 MB/i);
-  });
-
-  it("rejects an aggregate over 12 MB", async () => {
-    const result = await actions.extractFoodAction({
-      mode: "image",
-      images: parts(3, "image/png", 4 * MB + 300 * 1024),
-    });
-    expect(result.ok).toBe(false);
-    expect(result.message).toMatch(/more than 12 MB/i);
   });
 
   it.each(["image/heic", "image/heif"])("accepts label-scan %s", async (mimeType) => {

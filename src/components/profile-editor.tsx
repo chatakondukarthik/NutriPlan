@@ -9,7 +9,6 @@ import { cn } from "@/lib/cn";
 import { fmt } from "@/lib/format";
 import {
   ACTIVITY_LABELS,
-  GOAL_LABELS,
   PACE_LABELS,
   energyBreakdown,
   paceRateKgPerWeek,

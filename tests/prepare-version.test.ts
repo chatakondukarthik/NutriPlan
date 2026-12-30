@@ -26,10 +26,9 @@ function draft(overrides: Partial<RecipeDraft> = {}): RecipeDraft {
 }
 
 describe("prepareVersion: identity", () => {
-  it("trims the name and rejects a blank one", () => {
+  it("accepts a padded name and rejects a blank one", () => {
     const ok = prepareVersion(draft({ name: "  Paneer bhurji  " }));
-    expect(ok.ok).toBe(true);
-    if (ok.ok) expect(ok.version).toBeDefined();
+    expect(ok).toMatchObject({ ok: true, version: { servings: 2, label: null } });
 
     expect(prepareVersion(draft({ name: "   " }))).toEqual({
       ok: false,

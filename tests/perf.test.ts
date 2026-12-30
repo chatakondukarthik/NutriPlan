@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeProfile, rollup, scaleProfile, type Rollup } from "@/lib/nutrition/engine";
+import { makeProfile, rollup, type Rollup } from "@/lib/nutrition/engine";
 import { assessDay, assessWeek, targetsFor } from "@/lib/targets";
 import { SEED_FOODS } from "@/lib/data/foods";
 import { DEFAULT_PROFILE } from "@/lib/profile";

@@ -179,12 +179,6 @@ export function getFood(id: string): Food | undefined {
   return getReferenceFood(id) ?? getCapturedFood(id);
 }
 
-export function requireFood(id: string): Food {
-  const food = getFood(id);
-  if (!food) throw new Error(`Unknown food: ${id}`);
-  return food;
-}
-
 export function findCapturedByName(name: string): Food | undefined {
   const normalised = name.trim().toLowerCase();
   return listCapturedFoods().find(

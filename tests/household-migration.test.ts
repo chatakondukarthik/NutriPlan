@@ -191,7 +191,7 @@ describe("legacy database upgrade", () => {
       db.prepare("SELECT value FROM person_settings WHERE person_id = ? AND key = 'target_rules'").get(
         personId,
       ),
-    ).toBeDefined();
+    ).toEqual({ value: JSON.stringify({ overrides: {} }) });
     expect(
       db.prepare("SELECT 1 AS present FROM app_settings WHERE key = 'target_rules'").get(),
     ).toBeUndefined();

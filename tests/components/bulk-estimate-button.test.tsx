@@ -40,14 +40,18 @@ describe("BulkEstimateButton", () => {
     render(
       <BulkEstimateButton pendingFoods={PENDING} selectedIds={new Set()} aiEnabled={false} hasKey={true} />,
     );
-    expect(screen.getByRole("button", { name: /fill all with ai/i })).toBeDisabled();
+    const button = screen.getByRole("button", { name: /fill all with ai/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "AI is turned off in Settings.");
   });
 
   it("renders disabled when nothing is missing anywhere", () => {
     render(
       <BulkEstimateButton pendingFoods={[]} selectedIds={new Set()} aiEnabled={true} hasKey={true} />,
     );
-    expect(screen.getByRole("button", { name: /fill all with ai/i })).toBeDisabled();
+    const button = screen.getByRole("button", { name: /fill all with ai/i });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Every captured food has full nutrient data.");
   });
 
   it("opens the warning dialog and confirms with the captured food ids", async () => {

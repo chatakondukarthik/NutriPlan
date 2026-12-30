@@ -50,9 +50,11 @@ describe("fromGrams", () => {
     const forward = toGrams(base, { amount: 240, unit: "ml" });
     const inverse = fromGrams(base, 240, "ml");
 
-    expect(forward.ok && forward.note).toBeTruthy();
-    expect(inverse.ok && inverse.note).toBe(forward.ok ? forward.note : null);
-    expect(forward.ok ? forward.note : "").toMatch(/Assumed 1\.03 g\/ml.*egg/i);
+    expect(forward.ok).toBe(true);
+    expect(inverse.ok).toBe(true);
+    if (!forward.ok || !inverse.ok) throw new Error("expected conversion");
+    expect(forward.note).toMatch(/Assumed 1\.03 g\/ml.*egg/i);
+    expect(inverse.note).toBe(forward.note);
   });
 
   it("does not disclose a recorded density as an assumption", () => {
@@ -64,8 +66,13 @@ describe("fromGrams", () => {
   it("names the loud 1 g/ml fallback when no rule matches", () => {
     const mystery = { ...base, name: "Mystery powder", category: undefined } as unknown as Food;
     const forward = toGrams(mystery, { amount: 100, unit: "ml" });
-    expect(forward.ok && forward.note).toMatch(/Assumed 1 g\/ml.*water fallback/i);
-    expect(fromGrams(mystery, 100, "ml")).toMatchObject({ ok: true, note: forward.ok ? forward.note : "" });
+    const inverse = fromGrams(mystery, 100, "ml");
+
+    expect(forward.ok).toBe(true);
+    expect(inverse.ok).toBe(true);
+    if (!forward.ok || !inverse.ok) throw new Error("expected conversion");
+    expect(forward.note).toMatch(/Assumed 1 g\/ml.*water fallback/i);
+    expect(inverse.note).toBe(forward.note);
   });
 
   it("fails honest on unknown portions", () => {

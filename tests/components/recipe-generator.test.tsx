@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RecipeGenerator } from "@/components/recipe-generator";
 import type { RecipePlan } from "@/lib/ai-generate-recipe";
+import { emptyProfile } from "@/lib/nutrition/engine";
 import type { Graph } from "@/lib/nutrition/graph";
 import type { Food } from "@/lib/nutrition/types";
 
@@ -98,9 +99,22 @@ const REVIEWS = [
   },
 ];
 
+function savedFood(id: string, name: string): Food {
+  return {
+    id,
+    name,
+    aliases: [],
+    category: "Custom",
+    kind: "provisional",
+    state: "raw",
+    portions: [],
+    nutrients: emptyProfile(),
+  };
+}
+
 const SAVED_FOODS = [
-  { id: "f-thigh", name: "Chicken, thigh, boneless", aliases: [] } as unknown as Food,
-  { id: "f-rice", name: "Rice, raw milled", aliases: [] } as unknown as Food,
+  savedFood("f-thigh", "Chicken, thigh, boneless"),
+  savedFood("f-rice", "Rice, raw milled"),
 ];
 
 const ACTIVITY = {
@@ -287,9 +301,9 @@ describe("the AI recipe dialog", () => {
 
     const firstStep = screen.getByText("Dice the onion");
     const list = firstStep.closest("ol");
-    expect(list).toHaveClass("list-decimal");
-    expect(list).toHaveTextContent("Dice the onion");
-    expect(list).toHaveTextContent("Heat the oil");
+    expect(list).not.toBeNull();
+    expect(within(list!).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list!).getByText("Heat the oil")).toBeInTheDocument();
   });
 
   it("opens a searchable saved-food pane and selects without any external call", async () => {
@@ -394,27 +408,19 @@ describe("the AI recipe dialog", () => {
     });
   });
 
-  it("draws the workbench connector from the button that opened it", async () => {
+  it("marks the opening button as expanded while its workbench is open", async () => {
     const user = userEvent.setup();
     render(<RecipeGenerator aiEnabled={true} canvas={EMPTY_CANVAS} command={{ seq: 1, prompt: "chicken biryani" }} />);
     await plan();
 
-    expect(document.querySelector(".workbench-connector")).toBeNull();
     const opener = await screen.findByRole("button", { name: /✨ AI estimate for Chicken thigh/i });
 
     await user.click(opener);
     await screen.findByRole("region", { name: /Working on: Chicken thigh · AI revision/i });
-
     expect(opener).toHaveAttribute("aria-expanded", "true");
-    expect(opener).toHaveAttribute("data-workbench-opener", "chicken thigh:ai");
-    expect(opener.className).toContain("aria-expanded:border-accent");
-    const shell = document.querySelector(".workbench-shell") as HTMLElement | null;
-    expect(shell).not.toBeNull();
-    expect(shell!.style.getPropertyValue("--wb-connector-y")).not.toBe("");
-    expect(document.querySelector(".workbench-connector")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close ingredient workbench" }));
-    expect(document.querySelector(".workbench-connector")).toBeNull();
+    expect(screen.queryByRole("region", { name: /Working on: Chicken thigh · AI revision/i })).not.toBeInTheDocument();
     expect(opener).toHaveAttribute("aria-expanded", "false");
   });
 

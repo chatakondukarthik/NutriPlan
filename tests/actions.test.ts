@@ -747,8 +747,8 @@ describe("copyPlanWeekAction", () => {
     expect(result.count).toBe(1);
 
     const target = plan.getPlan(personId, weekStart("2026-11-18"));
-    expect(target).toBeDefined();
-    const copied = plan.listPlanEntries(personId, target!.id);
+    if (!target) throw new Error("expected the copied plan week to exist");
+    const copied = plan.listPlanEntries(personId, target.id);
     expect(copied).toHaveLength(1);
     expect(copied[0]).toMatchObject({ day: "2026-11-18", foodId: "paneer" });
   });

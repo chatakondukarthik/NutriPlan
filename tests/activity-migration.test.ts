@@ -67,7 +67,14 @@ describe("activity ledger migration", () => {
     const columns = db.prepare(`PRAGMA table_info(ai_calls)`).all() as unknown as Array<{ name: string }>;
     const names = columns.map((column) => column.name);
     expect(names).toEqual(
-      expect.arrayContaining(["purpose", "request_group_id", "entity_type", "entity_id", "attempt"]),
+      expect.arrayContaining([
+        "purpose",
+        "request_group_id",
+        "entity_type",
+        "entity_id",
+        "attempt",
+        "call_context",
+      ]),
     );
 
     const indexes = db.prepare(`PRAGMA index_list(ai_calls)`).all() as unknown as Array<{ name: string }>;

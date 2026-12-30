@@ -40,10 +40,6 @@ export function setActivityRetentionEnabled(enabled: boolean): void {
   ).run(RETENTION_KEY, enabled ? "1" : "0");
 }
 
-export function resetActivityRetentionEnabled(): void {
-  db.prepare("DELETE FROM app_settings WHERE key = ?").run(RETENTION_KEY);
-}
-
 /** Delete expired rows, then keep the newest rows in each ledger. */
 export function pruneActivityLogs(now = new Date()): PruneResult {
   if (!getActivityRetentionEnabled()) return { aiDeleted: 0, usdaDeleted: 0 };

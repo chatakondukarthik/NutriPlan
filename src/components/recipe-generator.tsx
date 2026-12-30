@@ -13,7 +13,6 @@ import {
   type WorkbenchApplied,
   type WorkbenchOrigin,
 } from "@/components/ingredient-workbench";
-import { SparkleIcon } from "@/components/icons";
 import {
   previewRecipeFromPromptAction,
   createRecipeFromPlanAction,

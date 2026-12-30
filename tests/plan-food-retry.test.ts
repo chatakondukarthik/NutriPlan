@@ -210,10 +210,10 @@ describe("retryPlanFoodAction", () => {
     expect(second.ok).toBe(true);
     expect(second.priorUsed.origin).toBe("retry-ai");
     expect(complete).toHaveBeenCalledTimes(2);
-    expect(complete.mock.calls.map((call) => (call[0] as any).call.groupId)).toEqual([
-      "plan-group",
-      "plan-group",
-    ]);
+    expect(complete.mock.calls).toHaveLength(2);
+    for (const [input] of complete.mock.calls) {
+      expect(input).toMatchObject({ call: { groupId: "plan-group" } });
+    }
     expect(second.proposal?.nutrients?.ENERC_KCAL).toBe(90);
   });
 

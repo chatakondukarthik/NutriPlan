@@ -80,8 +80,3 @@ export function graphFromCanvas(nodes: Node[], edges: Edge[]): Graph {
     }),
   };
 }
-
-/** True when the canvas carries at least one node worth sending as context. */
-export function canvasHasContent(nodes: Node[]): boolean {
-  return nodes.some((n) => n.type === "food" || n.type === "process");
-}

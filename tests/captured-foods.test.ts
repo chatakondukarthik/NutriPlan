@@ -119,8 +119,8 @@ describe("nutrition basis conversion (F-01)", () => {
       name: "Pack",
       basis: "per_pack",
       servingSizeG: 25,
-      servingsPerPack: 4,
-      nutrients: { ENERC_KCAL: 500 },
+      servingsPerPack: 2,
+      nutrients: { ENERC_KCAL: 250 },
     });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.food.nutrients.find((n) => n.nutrient === "ENERC_KCAL")?.amount).toBe(500);

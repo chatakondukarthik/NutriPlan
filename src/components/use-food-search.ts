@@ -98,18 +98,6 @@ export function useFoodSearch(
   return { foods, total, loading, error };
 }
 
-function mergeFoods(current: Food[], incoming: readonly Food[]): Food[] {
-  if (incoming.length === 0) return current;
-  const byId = new Map(current.map((food) => [food.id, food]));
-  let changed = false;
-  for (const food of incoming) {
-    if (byId.get(food.id) === food) continue;
-    byId.set(food.id, food);
-    changed = true;
-  }
-  return changed ? [...byId.values()] : current;
-}
-
 /** Merge two food lists by id, keeping the right-hand copy on a collision. */
 export function mergeFoodLists(left: readonly Food[], right: readonly Food[]): Food[] {
   if (left.length === 0) return [...right];

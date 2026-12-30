@@ -39,6 +39,7 @@ describe("explanation records", () => {
     expect(factor.ai).toHaveLength(MAX_FACTOR_EXPLANATION_LENGTH);
     expect(factor.text).toHaveLength(MAX_FACTOR_EXPLANATION_LENGTH);
     const step = cleanStepExplanation({ ai: long, text: long })!;
+    expect(step.ai).toHaveLength(MAX_ESTIMATE_EXPLANATION_LENGTH);
     expect(step.text).toHaveLength(MAX_ESTIMATE_EXPLANATION_LENGTH);
   });
 

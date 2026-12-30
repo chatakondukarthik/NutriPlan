@@ -61,13 +61,13 @@ describe("saving recipes", () => {
     expect(saved.versionNo).toBe(1);
 
     const version = repo.getVersion(saved.versionId);
-    expect(version).toBeDefined();
-    expect(version!.recipeName).toBe("Paneer bhurji");
-    expect(version!.servings).toBe(2);
-    expect(version!.yieldGrams).toBe(250);
-    expect(version!.blocks).toHaveLength(2);
-    expect(version!.blocks[1].inputs).toHaveLength(2);
-    expect(version!.snapshot.perServing.totals.ENERC_KCAL).toBeGreaterThan(0);
+    if (!version) throw new Error("saved version not found");
+    expect(version.recipeName).toBe("Paneer bhurji");
+    expect(version.servings).toBe(2);
+    expect(version.yieldGrams).toBe(250);
+    expect(version.blocks).toHaveLength(2);
+    expect(version.blocks[1].inputs).toHaveLength(2);
+    expect(version.snapshot.perServing.totals.ENERC_KCAL).toBeGreaterThan(0);
   });
 
   it("stores the resolved gram weight, not the user's unit", () => {
@@ -152,7 +152,7 @@ describe("saving recipes", () => {
     expect(saved.ok).toBe(true);
     if (!saved.ok) return;
 
-    service.saveRecipeDraft(draft({ recipeId: saved.recipeId, name: "New name" }));
+    service.saveRecipeDraft(draft({ recipeId: saved.recipeId, name: "  New name  " }));
 
     expect(repo.getRecipe(saved.recipeId)!.summary.name).toBe("New name");
   });

@@ -64,8 +64,8 @@ describe("serializeFragment", () => {
 
   it("round-trips a selection and strips foreign data", () => {
     const json = serializeFragment([foodNode, processNode], edges, new Set(["f1", "p1"]));
-    expect(json).toBeTruthy();
-    const parsed = parseRecipeFragment(json!);
+    if (!json) throw new Error("expected a serialized fragment");
+    const parsed = parseRecipeFragment(json);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
@@ -115,8 +115,8 @@ describe("serializeFragment", () => {
       { ...processNode, data: { ...processNode.data, note: "Whip to a ribbon" } },
     ];
     const json = serializeFragment(withNotes, [], undefined);
-    expect(json).toBeTruthy();
-    const parsed = parseRecipeFragment(json!);
+    if (!json) throw new Error("expected a serialized fragment");
+    const parsed = parseRecipeFragment(json);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.fragment.nodes[0].data.note).toBe("pat dry");

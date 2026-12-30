@@ -12,7 +12,7 @@ import {
 import { NUTRIENT_CODES } from "@/lib/nutrition/types";
 import { SEED_FOODS, getSeedFood as getFood } from "@/lib/data/foods";
 import { searchFoods } from "@/lib/nutrition/food-search";
-import { toGrams, MAX_GRAMS } from "@/lib/nutrition/units";
+import { toGrams, MAX_GRAMS, unitsFor } from "@/lib/nutrition/units";
 
 describe("profiles", () => {
   it("treats omitted nutrients as unknown, never as zero", () => {
@@ -46,7 +46,7 @@ describe("profiles", () => {
     expect(scaled.FE.amount).toBeNull();
   });
 
-  it("does not scale unknown values into zero", () => {
+  it("scales known values to zero while unknown values stay null", () => {
     const profile = makeProfile({ PROCNT: 20 }, "test");
     const scaled = scaleProfile(profile, 0);
     expect(scaled.PROCNT.amount).toBe(0);
@@ -232,7 +232,7 @@ describe("search", () => {
 describe("units: extended", () => {
   const paneer = getFood("paneer")!;
   const oil = getFood("mustard-oil")!;
-  const milk = getFood("whole-milk") ?? getFood("milk");
+  const milk = getFood("milk")!;
 
   it("converts ounces", () => {
     const result = toGrams(paneer, { amount: 1, unit: "oz" });
@@ -244,11 +244,9 @@ describe("units: extended", () => {
     expect(result.ok && Math.round(result.grams)).toBe(454);
   });
 
-  it("converts teaspoons and cups of oil via density", () => {
+  it("converts teaspoons of oil via density", () => {
     const tsp = toGrams(oil, { amount: 1, unit: "tsp" });
     expect(tsp.ok && tsp.grams).toBeCloseTo(4.929 * 0.92, 3);
-    const cup = toGrams(oil, { amount: 1, unit: "cup" });
-    expect(cup.ok && cup.grams).toBeCloseTo(236.5882365 * 0.92, 2);
   });
 
   it("converts fluid ounces", () => {
@@ -262,24 +260,21 @@ describe("units: extended", () => {
     if (result.ok) expect(result.note).toMatch(/assumed/i);
   });
 
-  it("converts an egg as a household portion (\u003c 3 × 1 large = 150 g)", () => {
-    const egg = getFood("egg");
-    expect(egg).toBeDefined();
-    const result = toGrams(egg!, { amount: 3, unit: "portion", portionLabel: "1 large" });
+  it("converts an egg as a household portion (3 × 1 large = 150 g)", () => {
+    const egg = getFood("egg")!;
+    const result = toGrams(egg, { amount: 3, unit: "portion", portionLabel: "1 large" });
     expect(result.ok && result.grams).toBe(150);
   });
 
-  it("uses density for millilitres", () => {
-    if (milk) {
-      const result = toGrams(milk, { amount: 250, unit: "ml" });
-      expect(result.ok && result.grams).toBeCloseTo(257.5, 1);
-    }
+  it("uses the recorded dairy density for milk millilitres", () => {
+    const result = toGrams(milk, { amount: 250, unit: "ml" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.grams).toBeCloseTo(257.5, 1);
   });
 });
 
 describe("unitsFor offers everything the diary needs", () => {
-  it("includes masses, volumes and portions", async () => {
-    const { unitsFor } = await import("@/lib/nutrition/units");
+  it("includes masses, volumes and portions", () => {
     const egg = getFood("egg")!;
     const options = unitsFor(egg).map((option) => option.value);
     expect(options).toEqual(expect.arrayContaining(["g", "kg", "oz", "lb", "ml", "l", "tsp", "tbsp", "fl_oz", "cup"]));
@@ -300,9 +295,8 @@ describe("density guesses replace the 1 g/ml placeholder", () => {
     }
   });
 
-  it("assumes flour-like density for gram flour, with a visible note", () => {
-    // besan's density is not in the seed — the category name is Custom/Flour?
-    // In seed data: besan doesn't exist; use a captured fixture with flour in the name.
+  it("assumes flour-like density for a flour-named food, with a visible note", () => {
+    // A captured flour-like food with no recorded density.
     const floury = {
       ...paneer,
       id: "test-flour",

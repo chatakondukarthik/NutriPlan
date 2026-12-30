@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Food } from "@/lib/nutrition/types";
 import type { UsdaFood } from "@/lib/food-sources/usda";
-import type { UsdaStubs } from "@/lib/ai/food-resolve";
 import type { PlanFoodSelection } from "@/lib/ai/plan-food-options";
 import { createUsdaReceipt } from "@/lib/food-sources/usda-receipt";
 
@@ -324,13 +323,13 @@ describe("materializeRecipe with reviewed choices", () => {
 
   it("binds to an existing food instead of creating a duplicate", async () => {
     const existing = listCapturedFoods().find((item) => item.name === "Samphire");
-    expect(existing).toBeTruthy();
+    if (!existing) throw new Error("expected the Samphire fixture from the previous test");
     const before = listCapturedFoods().length;
     const saved = await materializeRecipe(plan(["Samphire"]), undefined, {
       reviewed: [customSelection("Samphire")],
     });
     expect(listCapturedFoods()).toHaveLength(before);
-    expect(saved.resolutions[0]).toMatchObject({ status: "reused", foodId: existing!.id });
+    expect(saved.resolutions[0]).toMatchObject({ status: "reused", foodId: existing.id });
     // A duplicate bind is not a new food: the post-save fill must leave it alone.
     expect(saved.fillTargets).toEqual([]);
   });
@@ -340,7 +339,7 @@ describe("materializeRecipe with reviewed choices", () => {
       reviewed: [customSelection("Dulse")],
     });
     const exact = getFood(first.fillTargets[0]);
-    expect(exact).toBeTruthy();
+    if (!exact) throw new Error("expected Dulse to be saved first");
 
     const choice: PlanFoodSelection = {
       kind: "custom",
@@ -355,7 +354,7 @@ describe("materializeRecipe with reviewed choices", () => {
     const saved = await materializeRecipe(plan(["Dulse"]), undefined, { reviewed: [choice] });
     const chosen = getFood(saved.fillTargets[0]);
     expect(chosen).toMatchObject({ name: "Dulse, reviewed", source: "manual" });
-    expect(chosen?.id).not.toBe(exact!.id);
+    expect(chosen?.id).not.toBe(exact.id);
   });
 
   it("never lets a custom row claim USDA authority", async () => {

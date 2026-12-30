@@ -1,4 +1,4 @@
-import { BrassDefs, VIEW_W, VIEW_H, katoriRing } from "./motif-frame";
+import { BrassDefs, katoriRing } from "./motif-frame";
 
 /**
  * Diary — The Brimming Thali. Serve.

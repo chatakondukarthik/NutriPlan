@@ -10,7 +10,6 @@ describe("glossary vocabulary", () => {
   it("covers every canonical nutrient exactly once, in canonical order", () => {
     expect(GLOSSARY).toHaveLength(NUTRIENT_CODES.length);
     expect(GLOSSARY.map((entry) => entry.code)).toEqual([...NUTRIENT_CODES]);
-    expect(new Set(GLOSSARY.map((entry) => entry.code))).toEqual(new Set(NUTRIENT_CODES));
   });
 
   it("has plain-language text for every entry", () => {

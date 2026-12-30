@@ -276,7 +276,7 @@ All person-scoped functions take an explicit `personId`. No ambient global.
 | Module | New signatures |
 |---|---|
 | `db/people.ts` | `listPeople(includeArchived?)`, `getPerson(id)`, `createPerson(input)`, `updatePerson(id, patch)`, `archivePerson(id)`, `deletePerson(id)`, `ensureHousehold()`, `defaultPersonId()` |
-| `db/entries.ts` | `listEntries(personId, day)`, `addEntry(personId, input)`, `addRecipeEntry(personId, input)`, `removeEntry(personId, id)`, `countEntriesForRecipe(versionIds)` (household-wide) |
+| `db/entries.ts` | `listEntries(personId, day)`, `addEntry(personId, input)`, `addRecipeEntry(personId, input)`, `removeEntry(personId, id)` |
 | `db/plan.ts` | `getPlan(personId, startsOn)`, `getOrCreatePlan(personId, startsOn)`, `listPlanEntries(planId)`, `getPlanForPerson(personId, planId)`, `addPlanEntry(personId, input)`, `updatePlanEntryQuantity(personId, id, patch)`, `movePlanEntry(personId, id, dest)`, `removePlanEntry(personId, id)` |
 | `db/profile.ts` | `getProfile(personId)`, `saveProfile(personId, profile)`; include `targetEnergyKcal` |
 | `db/settings.ts` | `getTargetRules(personId)`, `setTargetRules(personId, rules)`, `resetTargetRules(personId)`; master prompt unchanged |
@@ -286,7 +286,7 @@ All person-scoped functions take an explicit `personId`. No ambient global.
 | `archive/export.ts` | `buildArchive({ scope, personId, includeActivityLogs, includeSnapshot })` (`includeAiCalls` remains as a legacy alias) |
 | `archive/import.ts` | `applyArchive(parsed, { mode, dryRun, targetPersonId? })` |
 
-`countEntriesForRecipe` and recipe/food reference counts stay household-wide:
+Recipe/food reference counts stay household-wide:
 shared content deletion must see every person's references.
 
 ---

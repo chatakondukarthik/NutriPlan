@@ -102,10 +102,6 @@ describe("provider failures", () => {
 });
 
 describe("aiFailure", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("classifies a provider failure and builds a copyable line", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const error = new ProviderHttpError(404, "models/gemini-2.0-flash is not found");
@@ -134,6 +130,8 @@ describe("aiFailure", () => {
       provider: "gemini",
     });
 
+    expect(failure.message).toContain("HTTP 401");
+    expect(failure.detail).toContain("HTTP 401");
     expect(failure.detail).not.toMatch(/AIzaLEAK/);
     expect(failure.message).not.toMatch(/AIzaLEAK/);
   });

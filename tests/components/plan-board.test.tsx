@@ -92,10 +92,12 @@ beforeEach(() => {
     action.mockReset();
   }
   movePlanEntryAction.mockResolvedValue({ ok: true });
-  addPlanEntryAction.mockResolvedValue({ ok: true, entry: ENTRY });
+  addPlanEntryAction.mockResolvedValue({ ok: true, entry: { ...ENTRY, id: "e2" } });
 });
 
 describe("moving a placed item from the keyboard", () => {
+  // addPlanEntryAction returns a saved entry with a fresh id because the
+  // board optimistically inserts a `pending-…` row and replaces it on resolve.
   it("opens a dialog from the grip button", async () => {
     const user = setup();
     await user.click(grips()[0]);

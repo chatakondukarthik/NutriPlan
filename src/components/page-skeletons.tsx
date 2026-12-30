@@ -184,30 +184,6 @@ export function ProfileSkeleton() {
   );
 }
 
-export function RecipesSkeleton() {
-  return (
-    <PageShell aria-busy="true">
-      <Status label="Loading recipes" />
-      <div className="flex items-end justify-between gap-3">
-        <SkeletonHeading />
-        <Skeleton className="h-9 w-24 rounded-lg" />
-      </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }, (_, index) => (
-          <SkeletonCard key={index}>
-            <div className="flex items-start justify-between gap-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-8 rounded-md" />
-            </div>
-            <Skeleton className="mt-4 h-6 w-24" />
-            <Skeleton className="mt-2 h-3 w-20" />
-          </SkeletonCard>
-        ))}
-      </div>
-    </PageShell>
-  );
-}
-
 export function RecipeSkeleton() {
   return (
     <PageShell aria-busy="true">

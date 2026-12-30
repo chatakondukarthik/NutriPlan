@@ -26,6 +26,17 @@ describe("readBodyWithLimit", () => {
     expect(await readBodyWithLimit(request, 1024)).toBeNull();
   });
 
+  it("accepts a body exactly at the limit", async () => {
+    const request = new Request("http://localhost/", {
+      method: "POST",
+      body: new Blob([Buffer.alloc(1024, 1)]),
+    });
+
+    const body = await readBodyWithLimit(request, 1024);
+    expect(body).not.toBeNull();
+    expect(body?.length).toBe(1024);
+  });
+
   it("handles a request with no body", async () => {
     const request = new Request("http://localhost/", { method: "POST" });
     expect(await readBodyWithLimit(request, 1024)).toEqual(Buffer.alloc(0));
@@ -49,8 +60,8 @@ describe("readBodyWithLimit", () => {
     } as RequestInit);
 
     expect(await readBodyWithLimit(request, 1024)).toBeNull();
-    // Two chunks reach the limit; the reader is cancelled rather than
-    // draining the rest of the stream.
-    expect(pulled).toBeLessThan(4);
+    // Two chunks reach the limit; the third exceeds it and the reader is
+    // cancelled rather than draining the rest of the stream.
+    expect(pulled).toBe(3);
   });
 });

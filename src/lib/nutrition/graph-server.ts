@@ -10,11 +10,10 @@ import {
   type Graph,
   type GraphNode,
   type GraphProcessNode,
-  type ComputedProcessNode,
 } from "./graph";
 import { cleanNote } from "@/lib/notes";
 import { inputGrams } from "@/lib/recipe-draft";
-import type { BuilderBlock, BuilderInput } from "@/lib/recipe-draft";
+import type { BuilderBlock } from "@/lib/recipe-draft";
 import { tableFromRows, type FactorRow } from "./factor-table";
 export { type FactorRow } from "./factor-table";
 export { tableFromRows } from "./factor-table";
@@ -95,28 +94,6 @@ export function graphFromBlocks(
     previousProcess = processId;
   }
   return { nodes, edges };
-}
-
-/** Summarise a computed graph for the snapshot (test-friendly shape). */
-export function summariseGraph(result: ReturnType<typeof computeGraph>) {
-  const perNode: Record<string, unknown> = {};
-  for (const [id, node] of result.perNode) {
-    perNode[id] = {
-      name: node.name,
-      operation: node.operation,
-      qualifier: node.qualifier,
-      factors: node.factors,
-      estimateExplanation: node.estimateExplanation ?? null,
-      unknownNutrients: node.unknownNutrients,
-      masses: node.masses,
-      splitSources: node.splitSources,
-      splitExplanations: node.splitExplanations,
-      lostFractions: node.lostFractions,
-      before: node.before,
-      after: node.after,
-    };
-  }
-  return perNode;
 }
 
 /** Plain-JSON rows for passing to the client. */

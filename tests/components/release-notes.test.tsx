@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReleaseNotesProvider } from "@/components/release-notes";
 import { ReleaseVersionButton } from "@/components/release-version-button";
 import { APP_VERSION, LATEST_RELEASE } from "@/lib/release";
@@ -26,6 +26,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("release notes", () => {
   it("opens once for a version this browser has not seen", async () => {
     render(<Harness />);
@@ -45,12 +49,15 @@ describe("release notes", () => {
   });
 
   it("stays quiet in a browser that already read this version", async () => {
+    vi.useFakeTimers();
     localStorage.setItem(RELEASE_SEEN_KEY, APP_VERSION);
     render(<Harness />);
 
-    // The dialog is scheduled on the next frame. Yield once so a bug that
-    // ignores the seen marker has a chance to appear before the negative.
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    // The dialog is scheduled on the next frame. Advance a frame so a bug
+    // that ignores the seen marker has a deterministic chance to appear.
+    await act(async () => {
+      vi.advanceTimersByTime(50);
+    });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

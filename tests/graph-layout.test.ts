@@ -18,8 +18,7 @@ describe("layoutGraph", () => {
       ],
       [{ from: "f", to: "p" }],
     );
-    expect(pos.f).toBeTruthy();
-    expect(pos.p).toBeTruthy();
+    if (!pos.f || !pos.p) throw new Error("expected both nodes to be laid out");
     expect(pos.p.x).toBeGreaterThan(pos.f.x);
   });
 

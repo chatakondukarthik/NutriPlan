@@ -53,7 +53,9 @@ describe("INDB importer", () => {
     const preview = previewInndb(csv, DEFAULT_INNDB_MAPPING);
 
     expect(listCapturedFoods()).toHaveLength(before);
+    expect(preview.rows).toHaveLength(3);
     expect(preview.createCount).toBe(2);
+    expect(preview.errorCount).toBe(1);
     expect(preview.rows[1].warnings.join(" ")).toMatch(/not a nutrient amount/i);
     expect(preview.rows[1].warnings.join(" ")).toMatch(/stays unknown/i);
     expect(preview.rows[2].status).toBe("error");
@@ -62,9 +64,11 @@ describe("INDB importer", () => {
 
   it("marks duplicates before anything is saved", () => {
     importInndb(SAMPLE_INNDB_CSV, DEFAULT_INNDB_MAPPING);
+    const paneer = listCapturedFoods().find((food) => food.name === "Paneer (homemade)");
+    if (!paneer) throw new Error("expected the first import to save Paneer");
     const preview = previewInndb(SAMPLE_INNDB_CSV, DEFAULT_INNDB_MAPPING);
     expect(preview.skipCount).toBe(3);
-    expect(preview.rows[0].duplicateOf).toBeTruthy();
+    expect(preview.rows[0].duplicateOf).toBe(paneer.id);
   });
 
   it("imports only the rows the user checked in review", () => {
@@ -77,8 +81,8 @@ describe("INDB importer", () => {
     const csv = SAMPLE_INNDB_CSV;
     importInndb(csv, DEFAULT_INNDB_MAPPING);
     const foods = listCapturedFoods();
-    const paneer = foods.find((f: any) => f.name === "Paneer (homemade)")!;
-    expect(paneer).toBeDefined();
+    const paneer = foods.find((food) => food.name === "Paneer (homemade)");
+    if (!paneer) throw new Error("expected Paneer to be imported");
     expect(paneer.nutrients.ENERC_KCAL.amount).toBe(265);
     expect(paneer.nutrients.PROCNT.amount).toBe(18.3);
   });

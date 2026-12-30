@@ -354,9 +354,9 @@ describe("resolvePlanFoods (persist: true — confirm)", () => {
     const first = await resolvePlanFoods(dish, listFoods(), { persist: true, usda: stub });
     expect(first.resolutions[0].status).toBe("usda-import");
     const savedId = first.map.get("chicken thigh test cut alpha");
-    expect(savedId).toBeTruthy();
+    if (!savedId) throw new Error("expected a saved USDA food id");
 
-    const saved = getFood(savedId!);
+    const saved = getFood(savedId);
     expect(saved?.source).toBe("usda");
 
     // second time, the local database has it — USDA is never consulted
@@ -380,8 +380,8 @@ describe("resolvePlanFoods (persist: true — confirm)", () => {
 
     expect(result.resolutions[0].status).toBe("provisional");
     const id = result.map.get("murgh malai leaves xyzzy");
-    expect(id).toBeTruthy();
-    expect(getFood(id!)?.source).toBe("ai-generated");
+    if (!id) throw new Error("expected a provisional food id");
+    expect(getFood(id)?.source).toBe("ai-generated");
   });
 
   it("reuses manual/captured foods exactly, so hand-made records are used first", async () => {

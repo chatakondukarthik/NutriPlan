@@ -25,11 +25,10 @@ import { dayRollup } from "@/lib/day";
 import { searchFoods } from "@/lib/nutrition/food-search";
 import { useFoodSearch } from "@/components/use-food-search";
 import { fmt, fmtDay } from "@/lib/format";
-import { toGrams, unitsFor, parseUnitKey, type Unit } from "@/lib/nutrition/units";
+import { toGrams, unitsFor, parseUnitKey } from "@/lib/nutrition/units";
 import { defaultAmountFor } from "@/lib/nutrition/defaults";
 import { weekStart } from "@/lib/plan";
 import Link from "next/link";
-import type { Rollup } from "@/lib/nutrition/engine";
 import {
   NUTRIENTS,
   NUTRIENT_CODES,

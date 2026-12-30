@@ -14,7 +14,7 @@ import { saveProfile } from "@/lib/db/profile";
 import { getRecipe, getVersion } from "@/lib/db/recipes";
 import { getFood } from "@/lib/db/foods";
 import { filterFoods, type FoodSearchQuery } from "@/lib/nutrition/food-search";
-import { resolveDefaultAmount, getFoodDefaultPin, setFoodDefaultPin } from "@/lib/db/defaults";
+import { resolveDefaultAmount, setFoodDefaultPin } from "@/lib/db/defaults";
 import {
   getActivePerson,
   getActivePersonId,
@@ -507,12 +507,12 @@ import {
   prepareCapturedFood,
   provisionalFoodInput,
 } from "@/lib/captured-food";
-import { saveCapturedFood, updateCapturedFood, archiveCapturedFood } from "@/lib/db/foods";
+import { saveCapturedFood, updateCapturedFood } from "@/lib/db/foods";
 import { extractFoodFromText, extractFoodFromImage, proposalToInput } from "@/lib/ai/extract";
 import type { ImagePart } from "@/lib/ai/types";
-import { getAiConfig, aiStatus } from "@/lib/ai/client";
-import { readAiConfig, writeAiConfig } from "@/lib/ai/config";
-import { getKey, setKey, hasKey } from "@/lib/ai/secrets";
+import { getAiConfig } from "@/lib/ai/client";
+import { writeAiConfig } from "@/lib/ai/config";
+import { setKey, hasKey } from "@/lib/ai/secrets";
 import { getAdapter } from "@/lib/ai/adapters";
 import { aiFailure, aiConfigFailure, type AiFailureKind } from "@/lib/ai/errors";
 
@@ -645,21 +645,6 @@ export async function searchFoodsAction(
   }
 }
 
-/** Read the pinned default for the food editor. */
-export async function getFoodDefaultAction(foodId: string): Promise<{
-  ok: boolean;
-  amount?: number;
-  unit?: string;
-}> {
-  try {
-    const personId = await getActivePersonId();
-    const pin = getFoodDefaultPin(personId, foodId);
-    return pin ? { ok: true, ...pin } : { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
 /**
  * Pin the default amount for a food (undefined-ish null clears it).
  * `null` pin clears; validation of usefulness happens at read time in
@@ -687,14 +672,6 @@ export async function saveFoodDefaultAction(
   } catch (error) {
     return { ok: false, message: publicError("Could not save the default.", error) };
   }
-}
-
-export async function archiveCapturedFoodAction(id: string): Promise<SaveFoodResult> {
-  if (!isId(id)) return { ok: false, message: "That food does not exist." };
-  const result = archiveCapturedFood(id);
-  if (!result.ok) return { ok: false, message: result.message };
-  notifyDataChanged();
-  return { ok: true };
 }
 
 export interface AiConfigResult {
@@ -736,7 +713,7 @@ export async function saveAiConfigAction(input: {
     if (limited) return { ok: false, message: limited };
     const { ADAPTERS } = await import("@/lib/ai/adapters");
     const { validateOutboundUrl } = await import("@/lib/security/urls");
-    const { effectiveDailyCap, clampDailyCap } = await import("@/lib/ai/client");
+    const { clampDailyCap } = await import("@/lib/ai/client");
     const known = Object.keys(ADAPTERS);
 
     const provider = String(input.provider ?? "").trim();
@@ -1304,7 +1281,7 @@ export async function lookupBarcodeAction(barcode: string): Promise<{
   }
 }
 
-import { searchUsda, usdaCandidate, usdaToInput, UsdaHttpError } from "@/lib/food-sources/usda";
+import { searchUsda, usdaCandidate, UsdaHttpError } from "@/lib/food-sources/usda";
 import type { UsdaCallPurpose, UsdaCandidate } from "@/lib/food-sources/usda";
 
 /** Map a USDA HTTP failure to something the user can act on. */
@@ -2030,7 +2007,6 @@ export async function createRecipeFromPlanAction(
 }
 
 import { addRecipeEntry as addRecipeDiaryEntry } from "@/lib/db/entries";
-import { listRecipeOptions } from "@/lib/db/recipes";
 
 export async function addRecipeEntryAction(input: {
   recipeVersionId: string;

@@ -127,9 +127,19 @@ describe("retry and fallback", () => {
 
     vi.useFakeTimers();
     const promise = complete(request);
-    await vi.advanceTimersByTimeAsync(1000 + 2000 + 10);
-    await expect(promise).resolves.toMatchObject({ text: "third time lucky" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(completeMock).toHaveBeenCalledTimes(1);
 
+    // First retry waits 1s, second retry waits 2s.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(completeMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(completeMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(completeMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(promise).resolves.toMatchObject({ text: "third time lucky" });
     expect(completeMock).toHaveBeenCalledTimes(3);
     const calls = db
       .prepare(`SELECT provider, status FROM ai_calls ORDER BY created_at, rowid`)
