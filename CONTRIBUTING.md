@@ -209,6 +209,11 @@ server, database volume or server-side user data. The build settings are in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Node is pinned to 26 with
 `.node-version`; do not rely on the host's default.
 
+Pull requests get Cloudflare preview deployments. Merging to `main` runs CI
+first; the production deploy hook fires only if both CI jobs pass. The owner
+configures the Cloudflare production branch control and the
+`CLOUDFLARE_DEPLOY_HOOK_URL` secret as described in `docs/DEPLOYMENT.md`.
+
 ## License
 
 By contributing, you agree that your contribution is licensed under the MIT

@@ -96,11 +96,13 @@ Cloudflare Pages (or Workers Static Assets):
 | Build output directory | `out` |
 | Node version | 26 (pinned by `.node-version`) |
 
-Push to the connected GitHub branch and Cloudflare rebuilds. There are no
-runtime environment variables or server secrets. `public/_headers` supplies the
-CSP and security headers; `public/sql-wasm.wasm` is served as `application/wasm`.
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the header details, local
-preview and troubleshooting.
+Pull requests get automatic Cloudflare preview deployments. Production deploys
+only after CI passes on `main`, through a Cloudflare Pages deploy hook stored as
+the `CLOUDFLARE_DEPLOY_HOOK_URL` GitHub Actions secret. There are no runtime
+environment variables or server secrets. `public/_headers` supplies the CSP and
+security headers; `public/sql-wasm.wasm` is served as `application/wasm`. See
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the deploy hook setup, header
+details, local preview and troubleshooting.
 
 ---
 

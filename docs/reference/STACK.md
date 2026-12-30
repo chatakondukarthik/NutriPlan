@@ -19,7 +19,7 @@
 | Database (tests/tools) | `node:sqlite` | A real synchronous SQLite engine in Node, no native addon |
 | Tests | Vitest + Testing Library | Unit, repository and component tests |
 | End-to-end | Playwright | Production export in Chromium and WebKit |
-| Host | Cloudflare Pages / static assets | Free, push-to-deploy, no server-side user data |
+| Host | Cloudflare Pages / static assets | Free, CI-gated deploy, no server-side user data |
 
 ## Persistence model
 
