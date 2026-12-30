@@ -117,6 +117,7 @@ export default function SettingsPage() {
       </Rise>
       <Rise delay={0.24} className="mt-6">
         <ActivityPanel
+          id="activity"
           activity={data.activity}
           scrollable
           retentionEnabled={data.retentionEnabled}

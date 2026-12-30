@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { PageShell } from "@/components/page-shell";
 import { Rise } from "@/components/motion/reveal";
-import { APP_VERSION, RELEASES, releaseDateLabel } from "@/lib/release";
+import { ReleaseHistory } from "@/components/release-history";
 
 export const metadata = {
   title: "About the numbers · NutriPlan",
@@ -204,6 +204,7 @@ export default function AboutPage() {
         </Section>
 
         <Section
+          id="what-is-stored"
           delay={0.25}
           title="What is stored, and where"
           lead="This build runs entirely in your browser. There is no account, no sync and no analytics."
@@ -243,45 +244,9 @@ export default function AboutPage() {
           id="release-notes"
           delay={0.3}
           title="Release history"
-          lead="Every public build is a number. The running version is in the footer and in Settings, and the newest note opens once in a new browser."
+          lead="Every public build is a number. The newest note opens once in a new browser; here, expand any release for the full story and links to the screens it describes."
         >
-          <ol className="space-y-4">
-            {RELEASES.map((release, index) => (
-              <li
-                key={release.version}
-                className="border-t border-line pt-4 first:border-t-0 first:pt-0"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="font-ledger text-xs font-bold tracking-tight text-ink">
-                    v{release.version}
-                  </span>
-                  <span className="text-[9px] uppercase tracking-[0.16em] text-faint">
-                    {releaseDateLabel(release.date)}
-                  </span>
-                  {index === 0 && release.version === APP_VERSION ? (
-                    <span className="rounded-full border border-accent/40 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.12em] text-accent">
-                      Current
-                    </span>
-                  ) : null}
-                </div>
-                <h3 className="mt-1.5 font-display text-xs font-semibold text-ink">
-                  {release.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted">{release.summary}</p>
-                <ul className="mt-2 space-y-1.5">
-                  {release.changes.map((change) => (
-                    <li key={change} className="flex gap-2 text-[11px] leading-relaxed text-muted">
-                      <span
-                        aria-hidden="true"
-                        className="mt-[0.42rem] h-1 w-1 shrink-0 rounded-full bg-accent/70"
-                      />
-                      <span>{change}</span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          <ReleaseHistory />
         </Section>
 
         <Section delay={0.3} title="What this is not">
@@ -317,7 +282,10 @@ function Section({
 }) {
   return (
     <Rise delay={delay}>
-      <section id={id} className="rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
+      <section
+        id={id}
+        className="scroll-mt-24 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6"
+      >
         <h2 className="font-display text-sm font-semibold tracking-tight text-ink">{title}</h2>
         {lead && <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted">{lead}</p>}
         <div className="mt-4">{children}</div>

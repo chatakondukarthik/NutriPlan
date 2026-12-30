@@ -280,7 +280,7 @@ export function AiSettingsPanel({ status, config }: Props) {
   }
 
   return (
-    <section className="rounded-lg border border-line bg-surface p-4">
+    <section id="ai-access" className="scroll-mt-24 rounded-lg border border-line bg-surface p-4">
       <h2 className="font-display text-sm font-semibold tracking-tight text-ink">AI access</h2>
       <p className="mt-1 text-xs text-muted">
         There is no account or sync. You bring your own key from Google, OpenAI, Anthropic, or any

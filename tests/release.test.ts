@@ -76,8 +76,14 @@ describe("release metadata", () => {
       expect(Number.isNaN(Date.parse(`${release.date}T00:00:00Z`))).toBe(false);
       expect(release.title.trim()).not.toBe("");
       expect(release.summary.trim()).not.toBe("");
+      expect(release.details.length).toBeGreaterThan(0);
+      for (const paragraph of release.details) expect(paragraph.trim()).not.toBe("");
       expect(release.changes.length).toBeGreaterThan(0);
       for (const change of release.changes) expect(change.trim()).not.toBe("");
+      for (const link of release.links ?? []) {
+        expect(link.label.trim()).not.toBe("");
+        expect(link.href).toMatch(/^(\/[a-z0-9#/_-]*|https:\/\/)/i);
+      }
     }
   });
 

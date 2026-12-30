@@ -147,12 +147,14 @@ function GroupCard({ group }: { group: ActivityGroup }) {
  * does not stretch the whole page.
  */
 export function ActivityPanel({
+  id,
   activity,
   title = "External call activity",
   lead,
   scrollable = false,
   retentionEnabled,
 }: {
+  id?: string;
   activity: ActivityResult;
   title?: string;
   lead?: string;
@@ -172,7 +174,7 @@ export function ActivityPanel({
 
   if ("unavailable" in activity) {
     return (
-      <section aria-labelledby="activity-panel-title" className="mt-5 rounded-2xl border border-line bg-surface p-5 shadow-card">
+      <section id={id} aria-labelledby="activity-panel-title" className="mt-5 scroll-mt-24 rounded-2xl border border-line bg-surface p-5 shadow-card">
         <h2 id="activity-panel-title" className="font-display text-sm font-semibold tracking-tight text-ink">
           {title}
         </h2>
@@ -191,7 +193,7 @@ export function ActivityPanel({
   }
 
   return (
-    <section aria-labelledby="activity-panel-title" className="mt-5 rounded-2xl border border-line bg-surface p-5 shadow-card">
+    <section id={id} aria-labelledby="activity-panel-title" className="mt-5 scroll-mt-24 rounded-2xl border border-line bg-surface p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="activity-panel-title" className="font-display text-sm font-semibold tracking-tight text-ink">
