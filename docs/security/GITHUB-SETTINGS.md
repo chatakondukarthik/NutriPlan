@@ -38,6 +38,12 @@ and **Settings → Branches**:
 - [ ] **Agent merge policy** — approvals are also a repository rule. An agent
       opens the pull request and stops; it does not merge, tag or publish.
       See `AGENTS.md` and `CONTRIBUTING.md`.
+- [ ] **Cloudflare Pages production gate** — in the Pages project, turn off
+      **Enable automatic production branch deployments** under **Settings →
+      Build → Branch control**, keep preview deployments on, create a **Deploy
+      hook** for `main`, and store its URL as the Actions repository secret
+      `CLOUDFLARE_DEPLOY_HOOK_URL`. The `deploy` job invokes it only after both
+      CI jobs pass on `main`.
 - [ ] **Actions permissions** — **Settings → Actions → General**:
       - allow only selected actions, or GitHub-authored actions plus the ones
         named in the workflows;
@@ -60,7 +66,10 @@ and **Settings → Branches**:
 
 Do not add repository secrets for the build. The static app needs none; AI and
 USDA keys are entered by each user in the browser and are never stored on the
-host.
+host. The one required Actions secret is `CLOUDFLARE_DEPLOY_HOOK_URL`: a
+project-scoped Cloudflare Pages deploy hook for `main`, used only after CI
+passes. Treat it as a credential because anyone with the URL can trigger a
+production build; rotate the hook if it leaks.
 
 The only optional secrets are Dependabot secrets for the read-only Dependabot
 advisory step; add them under **Settings → Secrets and variables → Dependabot**,
@@ -135,7 +144,7 @@ If a second maintainer joins, set the required approval count to 1 and enable
 
 | Workflow | Checks |
 |---|---|
-| `.github/workflows/ci.yml` | Full dependency audit, public-tree check, typecheck, Vitest (fails on unexpected console output or process warnings), static export, Playwright on Chromium + WebKit (flaky retries fail, failure artifacts uploaded) |
+| `.github/workflows/ci.yml` | Full dependency audit, public-tree check, typecheck, Vitest (fails on unexpected console output or process warnings), static export, Playwright on Chromium + WebKit (flaky retries fail, failure artifacts uploaded); on push to `main`, after both jobs pass, triggers the Cloudflare Pages production deploy hook |
 | `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes; superseded pull-request runs are cancelled, main runs are not |
 | `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, base-checkout impact scan, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
 

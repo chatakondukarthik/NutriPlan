@@ -28,8 +28,11 @@ GitHub Actions runs the same layers in `.github/workflows/ci.yml`: a full
 public-tree check, typecheck (with `noUnusedLocals` and `noUnusedParameters`),
 Vitest and the static build, then Playwright on Chromium and WebKit.
 Superseded pull-request runs are cancelled, but pushes to `main` always finish.
-CodeQL runs separately with `security-extended` queries; its analysis check is
-recommended as a required status check. The owner-only settings checklist is in
+On pushes to `main`, a final `deploy` job triggers the Cloudflare Pages
+production deploy hook only after both `verify` and `e2e` succeed;
+pull-request runs skip it. CodeQL runs separately with `security-extended`
+queries; its analysis check is recommended as a required status check. The
+owner-only settings checklist is in
 [`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
 
 ---

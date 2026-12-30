@@ -62,9 +62,19 @@ the running Node, `.node-version`, `engines.node` or `@types/node` disagree, so
 Cloudflare cannot deploy on an unexpected runtime. See
 [`reference/DEPENDENCIES.md`](reference/DEPENDENCIES.md).
 
-Push to the production branch and Cloudflare rebuilds. Pull requests get preview
-deployments with the same static files. No D1, KV, R2, Durable Objects or Worker
-script is involved: user data never reaches Cloudflare.
+Pull requests get automatic preview deployments with the same static files;
+Cloudflare marks them `noindex` and they never touch production. Production is
+CI-gated: in the Pages project's **Settings → Build → Branch control**, turn off
+**Enable automatic production branch deployments**, keep preview deployments
+enabled, and create a **Deploy hook** for `main`. Save the hook URL as the GitHub
+Actions repository secret `CLOUDFLARE_DEPLOY_HOOK_URL`. On a push to `main`,
+`.github/workflows/ci.yml` runs the build, unit tests and Playwright first; only
+after both jobs pass does its `deploy` job POST to the hook. If CI fails,
+production is not deployed. Deploy hooks are bearer URLs: treat the secret as
+sensitive and rotate the hook if it leaks.
+
+No D1, KV, R2, Durable Objects or Worker script is involved: user data never
+reaches Cloudflare.
 
 Workers Static Assets works the same way: upload `out/` and serve it as static
 assets. If you use another static host, make sure it:

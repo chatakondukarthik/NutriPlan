@@ -65,3 +65,24 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  deploy:
+    name: Deploy production
+    needs: [verify, e2e]
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Trigger Cloudflare Pages production deploy
+        env:
+          CLOUDFLARE_DEPLOY_HOOK_URL: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$CLOUDFLARE_DEPLOY_HOOK_URL" ]; then
+            echo "::error::CLOUDFLARE_DEPLOY_HOOK_URL is not configured. Create a Cloudflare Pages deploy hook for main and add its URL as a repository secret."
+            exit 1
+          fi
+          echo "Triggering production deploy for ${GITHUB_SHA}."
+          curl --fail --silent --show-error --max-time 30 \
+            --request POST --output /dev/null --write-out 'HTTP %{http_code}\n' \
+            "$CLOUDFLARE_DEPLOY_HOOK_URL"
