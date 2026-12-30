@@ -45,7 +45,16 @@ describe("leave guard: in-app navigation", () => {
     const user = userEvent.setup();
     render(<Harness dirty={false} save={async () => true} />);
 
-    await user.click(screen.getByRole("link", { name: "Foods" }));
+    // The clean guard lets the click through. jsdom cannot navigate documents
+    // and logs "Not implemented" for the browser default, so cancel only the
+    // default action after the app's own bubble listener has run.
+    const stopJsdomNavigation = (event: MouseEvent) => event.preventDefault();
+    window.addEventListener("click", stopJsdomNavigation);
+    try {
+      await user.click(screen.getByRole("link", { name: "Foods" }));
+    } finally {
+      window.removeEventListener("click", stopJsdomNavigation);
+    }
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

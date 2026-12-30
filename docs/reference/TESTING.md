@@ -23,10 +23,14 @@ npm run test:e2e     # Playwright against out/; build first
 The Playwright suite needs a built `out/`. It starts `scripts/serve-static.mjs`
 on `:4176`, which serves the export with the Cloudflare headers and MIME types.
 
-GitHub Actions runs the same layers in `.github/workflows/ci.yml`: typecheck,
-Vitest and the static build, then Playwright on Chromium and WebKit. CodeQL
-runs separately with `security-extended` queries. The owner-only settings
-checklist is in [`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
+GitHub Actions runs the same layers in `.github/workflows/ci.yml`: a full
+`npm audit --audit-level=high` (production and development dependencies), the
+public-tree check, typecheck (with `noUnusedLocals` and `noUnusedParameters`),
+Vitest and the static build, then Playwright on Chromium and WebKit.
+Superseded pull-request runs are cancelled, but pushes to `main` always finish.
+CodeQL runs separately with `security-extended` queries; its analysis check is
+recommended as a required status check. The owner-only settings checklist is in
+[`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
 
 ---
 
@@ -49,6 +53,16 @@ The component setup in `tests/setup/dom.ts` supplies the browser APIs jsdom
 lacks (`matchMedia`, `ResizeObserver`, canvas and object URLs) once for every
 test. Keep those shims there rather than feature-detecting them in individual
 test files.
+
+Both projects also load `tests/setup/console-guard.ts`. Unexpected calls to
+`console.log`, `console.info`, `console.warn` or `console.error`, and Node
+process warnings, fail the test instead of printing noise on a green run. A
+test that deliberately exercises a logged failure spies on the console method
+and asserts what was logged (see the action, USDA and AI error tests). The
+only allowlisted message is Motion's reduced-motion notice, which is expected
+when a test deliberately disables Motion. Browser storage helpers go through
+`src/lib/browser-storage.ts`, which returns `localStorage` only when `window`
+exists so Node 26 does not emit an `ExperimentalWarning` during node tests.
 
 ---
 
@@ -96,9 +110,13 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Newer schema | A schema-2 file is refused with a clear message and the gate stays usable |
 | Corrupt file | A non-SQLite file reports an error instead of opening an empty database |
 
-The suite fails on uncaught JavaScript errors. WebKit reports an aborted
-Next.js prefetch as an “access control checks” error during a hard navigation;
-that one browser navigation race is filtered, with the reason in the test.
+The suite fails on uncaught JavaScript errors and console errors. WebKit
+reports an aborted Next.js prefetch as an “access control checks” error during
+a hard navigation; that one browser navigation race is filtered, with the
+reason in the test. On CI Playwright forbids `.only`, retries a failed test
+once to capture diagnostics, but `failOnFlakyTests` still fails the run if the
+retry was needed. A failing run uploads `test-results/` and the HTML report as
+an artifact for seven days.
 
 Firefox is opt-in because its bundled build can fail to launch on some macOS
 versions (OS sandbox denial):
@@ -136,3 +154,5 @@ PLAYWRIGHT_FIREFOX=1 npm run test:e2e
   newer file. A newer file must be refused before any write.
 - When changing the file lifecycle or app shell, bump `VERSION` in
   `public/sw.js` and re-run the production e2e suite.
+- Do not leave unexpected console output or process warnings in the suite;
+  assert intentional logs with a spy rather than silencing the channel.

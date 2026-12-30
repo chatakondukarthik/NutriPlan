@@ -8,6 +8,8 @@ const alias = {
 
 export default defineConfig({
   test: {
+    passWithNoTests: false,
+    dangerouslyIgnoreUnhandledErrors: false,
     projects: [
       {
         // Pure logic, the nutrition engine, repositories against a real
@@ -17,7 +19,8 @@ export default defineConfig({
           name: "unit",
           include: ["tests/**/*.test.ts"],
           environment: "node",
-          setupFiles: ["./tests/setup/reference-db.ts"],
+          allowOnly: false,
+          setupFiles: ["./tests/setup/console-guard.ts", "./tests/setup/reference-db.ts"],
         },
       },
       {
@@ -28,7 +31,12 @@ export default defineConfig({
           name: "component",
           include: ["tests/components/**/*.test.tsx"],
           environment: "jsdom",
-          setupFiles: ["./tests/setup/reference-db.ts", "./tests/setup/dom.ts"],
+          allowOnly: false,
+          setupFiles: [
+            "./tests/setup/console-guard.ts",
+            "./tests/setup/reference-db.ts",
+            "./tests/setup/dom.ts",
+          ],
           restoreMocks: true,
         },
       },

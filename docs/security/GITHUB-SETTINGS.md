@@ -30,9 +30,11 @@ and **Settings → Branches**:
       register the analysis.
 - [ ] **Branch protection for `main`** — require a pull request before merging,
       require both CI checks (`Typecheck, tests and static build` and
-      `Playwright (Chromium and WebKit)`), disallow force pushes, disallow
-      branch deletion, require conversation resolution. If a second maintainer
-      joins, add one required approval and enable admin enforcement.
+      `Playwright (Chromium and WebKit)`) plus the CodeQL analysis check
+      (`Analyze JavaScript/TypeScript (javascript-typescript)`), disallow force
+      pushes, disallow branch deletion, require conversation resolution. If a
+      second maintainer joins, add one required approval and enable admin
+      enforcement.
 - [ ] **Agent merge policy** — approvals are also a repository rule. An agent
       opens the pull request and stops; it does not merge, tag or publish.
       See `AGENTS.md` and `CONTRIBUTING.md`.
@@ -102,11 +104,13 @@ is broken.
 
 ## Current merge approval
 
-Verified on 2026-12-12: `main` requires a pull request, both CI checks, a
-resolved conversation, and forbids force pushes and branch deletion. The
-required approving-review count is 0 and admin enforcement is off because the
-repository has one maintainer; GitHub cannot require an owner to approve their
-own pull request.
+Verified on 2026-12-30: `main` requires a pull request, both CI checks, a
+resolved conversation, and forbids force pushes and branch deletion. CodeQL is
+not yet a required status check; add
+`Analyze JavaScript/TypeScript (javascript-typescript)` to the required checks
+so a failing analysis blocks merge. The required approving-review count is 0
+and admin enforcement is off because the repository has one maintainer; GitHub
+cannot require an owner to approve their own pull request.
 
 That makes the human approval a process rule rather than a GitHub gate:
 
@@ -131,8 +135,8 @@ If a second maintainer joins, set the required approval count to 1 and enable
 
 | Workflow | Checks |
 |---|---|
-| `.github/workflows/ci.yml` | Typecheck, Vitest, static export, Playwright (Chromium + WebKit) |
-| `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes |
+| `.github/workflows/ci.yml` | Full dependency audit, public-tree check, typecheck, Vitest (fails on unexpected console output or process warnings), static export, Playwright on Chromium + WebKit (flaky retries fail, failure artifacts uploaded) |
+| `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes; superseded pull-request runs are cancelled, main runs are not |
 | `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, base-checkout impact scan, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
 
 ## If a secret is found

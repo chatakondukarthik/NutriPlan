@@ -200,11 +200,13 @@ describe("searchUsdaAction", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("this is not json", { status: 200 }),
     );
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { searchUsdaAction } = await import("@/app/actions");
 
     const result = await searchUsdaAction("almonds");
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/search failed/i);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("[searchUsdaAction]"));
   });
 
   it("surfaces the USDA error to the import path too", async () => {
