@@ -193,9 +193,39 @@ test("shows release notes once per browser and keeps the version findable", asyn
     .getByRole("link", { name: "About", exact: true })
     .click();
   await expect(page.getByRole("heading", { name: "Release history" })).toBeVisible();
-  await expect(
-    page.locator("#release-notes").getByText("Current", { exact: true }),
-  ).toBeVisible();
+  const history = page.locator("#release-notes");
+  await expect(history.getByText("Current", { exact: true })).toBeVisible();
+  await expect(history.getByRole("button", { name: /v0\.3\.0/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(history.getByText("Name it your way")).toBeVisible();
+
+  const picker = history.getByRole("group", { name: "Releases to show" });
+  await expect(picker.getByRole("button", { name: "3", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveCount(0);
+
+  await picker.getByRole("button", { name: "2", exact: true }).click();
+  await expect(history.getByRole("button", { name: /v0\.2\.0/ })).toHaveCount(0);
+
+  await picker.getByRole("button", { name: "All", exact: true }).click();
+  await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+
+  await history.getByRole("button", { name: /v0\.3\.0/ }).click();
+  await expect(history.getByRole("button", { name: /v0\.3\.0/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(history.getByRole("link", { name: "Open recipes" })).toHaveAttribute(
+    "href",
+    /^\/recipes\/?$/,
+  );
 });
 
 test("downloads a portable copy on demand", async ({ page }) => {

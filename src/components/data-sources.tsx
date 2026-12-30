@@ -162,7 +162,7 @@ export function DataSourcesPanel() {
     <section
       id="data-sources"
       aria-labelledby="data-sources-title"
-      className="rounded-lg border border-line bg-surface p-4"
+      className="scroll-mt-24 rounded-lg border border-line bg-surface p-4"
     >
       <h2
         id="data-sources-title"

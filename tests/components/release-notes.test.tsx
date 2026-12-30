@@ -37,6 +37,10 @@ describe("release notes", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAccessibleName(`What's new in v${APP_VERSION}`);
     expect(screen.getByText(LATEST_RELEASE.summary)).toBeInTheDocument();
+    expect(screen.getByText(LATEST_RELEASE.details[0]!)).toBeInTheDocument();
+    for (const link of LATEST_RELEASE.links ?? []) {
+      expect(screen.getByRole("link", { name: link.label })).toHaveAttribute("href", link.href);
+    }
     expect(screen.getByRole("link", { name: "Release history" })).toHaveAttribute(
       "href",
       "/about#release-notes",

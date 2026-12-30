@@ -1,7 +1,7 @@
 # Releases and versioning
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-13
+**Last verified:** 2026-12-30
 
 NutriPlan ships one public build from `main`, as a static export. The version
 answers one question for the person using the app: *is this build newer than
@@ -18,7 +18,7 @@ travel inside the SQLite file.
 |---|---|---|
 | Footer | `APP_VERSION` | A quiet `v0.4.0` mark; click opens the newest note |
 | Settings → About this build | `APP_VERSION`, `LATEST_RELEASE` | The running version, its date, and two ways to read the note |
-| About → Release history | `RELEASES` | Every public release, newest first |
+| About → Release history | `RELEASES` | Every public release, newest first; newest expanded, older entries collapsed in a scrollable list with a Show 2/3/4/5/All limit and links |
 | First-open dialog | `LATEST_RELEASE` | The newest note, once per browser |
 
 `src/lib/release.ts` re-exports the version and owns the `RELEASES` array. The
@@ -154,9 +154,12 @@ Do this in the same pull request as the code it describes:
    `0.3.0`. This updates `package.json` and `package-lock.json` together.
 
 2. Add the newest entry to the top of `RELEASES` in `src/lib/release.ts`:
-   version, ISO date, a short title, one-sentence summary, and a few changes
-   written for the person using the app. "Your keys now stay in the browser"
-   is a release note; "refactor secrets module" is not.
+   version, ISO date, a short title, one-sentence `summary`, a longer
+   `details` explanation (two short paragraphs) for the expanded view, a few
+   `changes` written for the person using the app, and optional `links` to
+   the screens the release describes (for example `/settings#data-sources`).
+   "Your keys now stay in the browser" is a release note; "refactor secrets
+   module" is not.
 
 3. Update the "Last verified" line in this document if the process changed.
 
@@ -181,6 +184,12 @@ the history, and deleting one makes the deployed versions look arbitrary.
   Settings panel can reopen it on demand.
 - **A newer version:** the seen marker no longer matches, so the new note
   appears once.
+- **About → Release history:** all public releases live in one scrollable
+  ledger. The newest three show by default, with a Show control for 2, 3, 4
+  or 5 releases or all of them. The newest opens expanded; older releases
+  show their short summary until expanded, when the longer explanation, full
+  change list, and button-like links to the relevant screens appear. Expand
+  all and collapse all act on the whole ledger.
 - **Storage unavailable:** the note may appear on each open. It is a courtesy,
   never a gate, and the app works unchanged.
 
@@ -192,4 +201,5 @@ the history, and deleting one makes the deployed versions look arbitrary.
 |---|---|---|
 | Unit | `tests/release.test.ts` | `package.json` matches the newest note; versions are distinct and descending; dates and copy are present; seen-marker fallbacks |
 | Component | `tests/components/release-notes.test.tsx` | Auto-open only when unseen; "Got it" records the version; footer reopens on demand; Escape closes |
+| Component | `tests/components/release-history.test.tsx` | Newest expanded and older releases collapsed in a scroll area; show limit and All; expanding shows details, changes and links; expand/collapse all |
 | End-to-end | `tests/e2e/local-first.spec.ts` | Real browser: note once, quiet after reload, footer mark, About history |

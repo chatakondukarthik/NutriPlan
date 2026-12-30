@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ReleaseLinks } from "@/components/release-history";
 import { LATEST_RELEASE, releaseDateLabel } from "@/lib/release";
 import { hasUnseenRelease, markReleaseSeen } from "@/lib/release-storage";
 import {
@@ -114,6 +115,13 @@ export function ReleaseNotesDialog({
         <p id="release-notes-summary" className="text-xs leading-relaxed text-muted">
           {release.summary}
         </p>
+        <div className="mt-2 space-y-2">
+          {release.details.map((paragraph) => (
+            <p key={paragraph} className="text-xs leading-relaxed text-muted">
+              {paragraph}
+            </p>
+          ))}
+        </div>
         <ul className="mt-3 space-y-2">
           {release.changes.map((change) => (
             <li key={change} className="flex gap-2 text-[11px] leading-relaxed text-muted">
@@ -122,6 +130,7 @@ export function ReleaseNotesDialog({
             </li>
           ))}
         </ul>
+        <ReleaseLinks links={release.links} onNavigate={onClose} />
       </ModalBody>
 
       <ModalFooter className="flex flex-wrap items-center justify-between gap-2">
