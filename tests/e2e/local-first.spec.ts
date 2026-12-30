@@ -671,6 +671,9 @@ test("reports a corrupt file instead of opening an empty database", async ({ pag
 test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete", async ({
   page,
 }) => {
+  // Linux WebKit on CI takes a couple of seconds per click's stability check;
+  // this flow has enough steps to exceed the default 30s limit.
+  test.slow();
   await openApp(page);
   const file = await createFile(page);
   await page.getByLabel("Settings").click();
@@ -865,6 +868,9 @@ test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete"
 });
 
 test("installed fonts scan, manual validation, use for all roles and reset", async ({ page }) => {
+  // Same slow CI WebKit stability checks as the import flow; the confirmation
+  // round-trips add several more clicks.
+  test.slow();
   await openApp(page);
   await createFile(page);
   await page.getByLabel("Settings").click();

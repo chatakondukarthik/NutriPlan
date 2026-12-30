@@ -115,6 +115,10 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Newer schema | A schema-2 file is refused with a clear message and the gate stays usable |
 | Corrupt file | A non-SQLite file reports an error instead of opening an empty database |
 
+The two typography flows call `test.slow()`: Linux WebKit on CI spends a
+couple of seconds in each click's stability check, so their extra clicks push
+them past the default 30s test timeout without the app being stuck.
+
 The suite fails on uncaught JavaScript errors and console errors. WebKit
 reports an aborted Next.js prefetch as an “access control checks” error during
 a hard navigation; that one browser navigation race is filtered, with the
