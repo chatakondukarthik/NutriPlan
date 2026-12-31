@@ -49,7 +49,7 @@ export const RELEASES: readonly ReleaseNote[] = [
     changes: [
       "Choose a separate typeface for Headings, Body, Numbers & stats and Code & technical in Settings → Appearance.",
       "Use a font already installed on this device or import a .woff2, .woff, .ttf or .otf file; imported files live only in this browser and never enter the SQLite file.",
-      "Use for all roles works from every role with an inline Yes/No confirmation, and Reset to defaults sits beside Done in the picker with the same inline confirmation.",
+      "Use for all roles works from every role with an inline Yes/No confirmation; Reset typefaces in Appearance and Reset to defaults beside Done in the picker confirm the same way.",
       "Missing or broken choices fall back to the bundled default, and reset keeps imported files until you delete them.",
       "Open the Font guide for trusted sources, format steps, licensing and how to commission or make your own typeface.",
     ],

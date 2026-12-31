@@ -144,11 +144,12 @@ is a best-effort request and never a requirement.
   including a role still on its bundled face. It turns into an inline
   **Are you sure?** prompt with Yes/No actions (no pop-up) before copying the
   face to all four roles.
-- **Reset to defaults** beside **Done** in the picker footer turns into an
-  inline fade-in Yes/No confirmation before clearing the four selection keys
-  and returning roles to their own bundled defaults. **Reset typefaces** in
-  Appearance and Appearance's **Reset to defaults** clear the same keys
-  directly. All of them **keep** imported files in the library.
+- **Reset to defaults** beside **Done** in the picker footer and **Reset
+  typefaces** in the Typefaces header both turn into an inline fade-in Yes/No
+  confirmation before clearing the four selection keys and returning roles
+  to their own bundled defaults. Appearance's page-level **Reset to defaults**
+  resets the theme and typeface roles directly. All of them **keep** imported
+  files in the library.
 - Deleting an imported font removes both its metadata and bytes, unregisters
   its `FontFace`, and returns every role that used it to its bundled default
   with a notice. Deletion asks for confirmation first.
