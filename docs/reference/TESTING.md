@@ -1,7 +1,7 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-31 — 131 files, 1,290 Vitest tests passing,
+**Last verified:** 2026-12-31 — 132 files, 1,291 Vitest tests passing,
 `tsc --noEmit` clean, static export green, 36 Playwright runs (18 cases)
 passing in Chromium and WebKit.
 
@@ -101,9 +101,14 @@ the same file-input/download path Safari, Firefox and mobile use.
 The suite is fully parallel: every test gets a fresh browser context and its
 own temporary SQLite directory, with no shared mutable state. CI runs 4
 workers (the standard Ubuntu runner's 4 vCPUs); locally Playwright uses its
-default of half the logical cores unless overridden with `--workers=N`. A
-worker is a parallel browser process, so raising it beyond available CPU or
-memory makes slow WebKit click-stability checks contend rather than speed up.
+default of half the logical cores unless overridden with `--workers=N`.
+
+Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
+not a test backdoor: entrance animations render as plain boxes and the looping
+background wash stops. Without it, Linux WebKit on CI spends seconds per click
+waiting for animated boxes to settle, and parallel workers starve animation
+frames until clicks time out. Motion preferences have component tests of their
+own, so the e2e suite focuses on the file lifecycle.
 
 | Case | What it proves |
 |---|---|
@@ -122,10 +127,6 @@ memory makes slow WebKit click-stability checks contend rather than speed up.
 | Write, save, reopen | Adding a person marks the file unsaved; Save a copy contains the new row; reopening the copy shows it |
 | Newer schema | A schema-2 file is refused with a clear message and the gate stays usable |
 | Corrupt file | A non-SQLite file reports an error instead of opening an empty database |
-
-The two typography flows call `test.slow()`: Linux WebKit on CI spends a
-couple of seconds in each click's stability check, so their extra clicks push
-them past the default 30s test timeout without the app being stuck.
 
 The suite fails on uncaught JavaScript errors and console errors. WebKit
 reports an aborted Next.js prefetch as an “access control checks” error during

@@ -51,6 +51,12 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: deployedBaseURL ?? "http://127.0.0.1:4176",
+    // The app treats prefers-reduced-motion as a supported mode: entrance
+    // animations become plain boxes and the looping background wash stops.
+    // Without it, Linux WebKit on CI can spend seconds per click waiting for a
+    // moving box to settle, and four workers starve the animation frames until
+    // clicks time out. Motion behaviour is covered by component tests.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
