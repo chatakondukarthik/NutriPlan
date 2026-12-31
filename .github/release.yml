@@ -1,0 +1,21 @@
+# Categories used by GitHub's "Generate release notes" draft.
+# The generated body is only a checklist; the owner replaces it with the
+# curated note defined in docs/reference/RELEASES.md before publishing.
+changelog:
+  categories:
+    - title: New features
+      labels:
+        - enhancement
+    - title: Fixes
+      labels:
+        - bug
+        - accessibility
+    - title: Dependencies
+      labels:
+        - dependencies
+    - title: Documentation
+      labels:
+        - documentation
+    - title: Other changes
+      labels:
+        - "*"

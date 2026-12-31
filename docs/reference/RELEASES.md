@@ -166,12 +166,132 @@ Do this in the same pull request as the code it describes:
 4. Run the normal verification. The release tests will fail if the newest
    note and `package.json` disagree.
 
-5. Open the pull request. **The owner merges and tags.** An agent does not
-   merge the PR, push `main`, or create a release tag; see `AGENTS.md`.
+5. Open the pull request. **The owner merges and publishes the GitHub
+   release.** An agent does not merge the PR, push `main`, push a tag or
+   publish a release; see `AGENTS.md`.
 
 A release note is not a changelog of every commit. It names the few changes a
 person would notice or needs to act on. Keep the previous entries: About is
 the history, and deleting one makes the deployed versions look arbitrary.
+
+---
+
+## GitHub Releases and tags
+
+GitHub Releases are the public archive for the same version `package.json` and
+`RELEASES` already define. They do not introduce a second version number or a
+separate changelog. The in-app note is written for someone using the app; the
+GitHub release records that same version for someone browsing the repository,
+with file/upgrade notes and verification in one place.
+
+### Tags
+
+| Purpose | Tag | Example | Rules |
+|---|---|---|---|
+| Stable release | `vMAJOR.MINOR.PATCH` | `v0.5.1` | Must equal `package.json` `version` and `LATEST_RELEASE.version` on `main`; created on the exact merged commit after CI and the production deploy succeed |
+| Pre-release candidate | `vMAJOR.MINOR.PATCH-rc.N` or `-beta.N` | `v0.6.0-rc.1` | Base version matches the candidate commit's `package.json`; marked pre-release; never marked latest |
+
+- Use only these `v`-prefixed SemVer tags. Never use `v0.0`, `v0.5`, `latest`,
+  a branch name or a date as a tag.
+- One tag per version. Never move, re-point, delete or reuse a published tag.
+  Fix a wording mistake by editing the release notes; ship a patch for a code
+  or target mistake.
+- Published stable tags must point at a commit on `main` that passed CI and
+  the production deploy job. Do not tag a PR head, feature branch or local
+  build as a stable release.
+- Pre-release tags may point at a candidate commit (usually an unmerged PR
+  head); record the commit hash and preview URL in the release notes.
+
+### Stable release or pre-release
+
+Use the GitHub checkbox **Set as a pre-release** only for a candidate build
+that is not the supported production release: a release candidate or beta
+before merge/production. Leave it unchecked for a normal release.
+
+| Field | Stable release | Pre-release |
+|---|---|---|
+| When | PR merged to `main`; `verify`, Playwright and `Deploy production` all succeed | Before merge/production, for feedback on a candidate commit |
+| Tag | `vX.Y.Z` matching `package.json` | `vX.Y.Z-rc.N` or `vX.Y.Z-beta.N` |
+| Target | The exact `main` merge commit; verify the hash | The exact candidate commit; write its hash and preview URL in the notes |
+| **Set as a pre-release** | Off | On |
+| **Set as latest release** | On (GitHub marks it Latest) | Off/disabled; never mark a pre-release latest |
+| In-app `RELEASES` | Must already contain this `vX.Y.Z` entry | Same entry may exist on the candidate branch; it does not enter `main` until the PR merges |
+
+Do not mark an ordinary patch or minor as a pre-release just because it is
+new, and do not publish a second GitHub release for the same app version.
+
+### Title and notes
+
+Use the version tag plus the in-app title, for example
+`v0.5.1 — A steady file gate`. The body is curated, not a raw commit list:
+
+```markdown
+<One-sentence summary, copied from LATEST_RELEASE.summary.>
+
+## What changed
+- <Each user-facing change from LATEST_RELEASE.changes.>
+
+## File and upgrade notes
+- No SQLite schema or file-format changes.
+  (Or: what changed in the file contract, whether a backup is needed, whether
+  the migration is reversible, and what an older build does with the file.)
+
+## Verification
+- CI passed on <commit hash>: verify, Playwright (Chromium + WebKit), CodeQL,
+  and production deploy.
+- Optional manual check: <browser and scenario>.
+
+**Full Changelog**: https://github.com/.../compare/<previous-tag>...<tag>
+```
+
+Rules for the notes:
+
+- Write for the person using the app, not for the reviewer. Keep the app note
+  and GitHub note consistent in substance.
+- Always state file/upgrade impact. If there is none, say “No SQLite schema or
+  file-format changes.” Never omit a migration, backup or browser-support
+  warning.
+- Keep it to changes in this release; do not dump generated dependency bumps
+  or internal refactor PRs into the curated notes.
+- For a pre-release, start the body with `> **Pre-release — not supported.**`
+  followed by what to test, known gaps, preview URL and commit hash; keep the
+  pre-release checkbox on.
+- Never include keys, personal data, absolute paths, credentials or private
+  session notes.
+
+### Generate release notes
+
+**Generate release notes** is GitHub's automatic draft. It compares the
+selected tag with the previous tag and builds Markdown from merged PR titles,
+labels configured in [`.github/release.yml`](../../.github/release.yml),
+contributors and the full commit list. With no previous tag it lists the whole
+repository history from the first commit, so it is not usable as the first
+release note.
+
+Use it only as a checklist to make sure no merged PR is forgotten. It does
+not know `package.json`, the in-app `LATEST_RELEASE` copy, file-contract
+warnings or why a candidate is a pre-release. Replace the generated body with
+the curated notes above; keep a compare link when there is a previous tag.
+Never publish generated notes unedited.
+
+### Assets and publishing check
+
+Upload no build artifacts by default: Cloudflare Pages serves the app and
+GitHub's source archives are automatic. Do not attach `out/`, database files,
+keys, screenshots or local notes. If an offline bundle is ever wanted, the
+owner decides and publishes checksums and license notes with it.
+
+After publishing (owner only), verify:
+
+- the tag points at the intended commit;
+- a stable release is marked **Latest**, not **Pre-release**; a pre-release is
+  marked **Pre-release**;
+- title and body match the latest in-app note and state file impact;
+- the production site serves the same version (`package.json`).
+
+**The owner creates tags and publishes GitHub releases.** An agent may draft
+the notes and verify them, but does not push a tag or publish a release; see
+`AGENTS.md`.
 
 ---
 

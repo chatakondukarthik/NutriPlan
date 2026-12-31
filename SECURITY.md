@@ -15,9 +15,10 @@ is needed, it lands here before any disclosure.
 
 ## Supported versions
 
-This is a local-first application, not a hosted service. There are no tagged
-releases yet; the `main` branch is the only supported line. Fix your checkout
-by pulling `main`.
+This is a local-first application, not a hosted service. The latest published
+stable GitHub release is the supported line; while no stable release exists,
+`main` is the supported line. Pre-releases are unsupported test builds. Fix
+your checkout by using the latest stable release or pulling `main`.
 
 ## Scope
 

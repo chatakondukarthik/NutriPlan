@@ -55,7 +55,7 @@ means writing a new record that supersedes it.
 | [`reference/STACK.md`](reference/STACK.md) | What runs this, and why? |
 | [`reference/FONTS.md`](reference/FONTS.md) | How do typography roles, installed fonts and the imported font library work? |
 | [`reference/DEPENDENCIES.md`](reference/DEPENDENCIES.md) | Which versions move together, and when are updates routine or deliberate? |
-| [`reference/RELEASES.md`](reference/RELEASES.md) | How is the app versioned, where does the release note come from, and who may publish it? |
+| [`reference/RELEASES.md`](reference/RELEASES.md) | How is the app versioned, where do in-app and GitHub release notes come from, what are the tag and pre-release rules, and who may publish? |
 | [`reference/TESTING.md`](reference/TESTING.md) | What is tested, how, and what is still manual? |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | How is the static site hosted, and how does the one-file backup work? |
 
