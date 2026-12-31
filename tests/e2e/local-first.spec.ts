@@ -794,8 +794,13 @@ test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete"
     }),
   ).toBeVisible();
 
-  // Reset returns the roles to bundled defaults and keeps the imported file.
+  // Reset asks inline, returns the roles to bundled defaults and keeps the
+  // imported file.
   await page.getByRole("button", { name: "Reset typefaces" }).click();
+  await expect(
+    page.getByText("Are you sure? Reset all four roles to defaults."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Yes, reset" }).click();
   await expect(
     page.getByRole("button", {
       name: /Change Headings font — currently Fraunces \(Bundled\)/,
