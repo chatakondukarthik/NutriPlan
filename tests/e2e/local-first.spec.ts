@@ -1,5 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -659,4 +666,350 @@ test("reports a corrupt file instead of opening an empty database", async ({ pag
 
   await expect(page.getByText(/not a SQLite database|file is not a database|failed to open/i)).toBeVisible();
   await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+});
+
+test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete", async ({
+  page,
+}) => {
+  // Linux WebKit on CI takes a couple of seconds per click's stability check;
+  // this flow has enough steps to exceed the default 30s limit.
+  test.slow();
+  await openApp(page);
+  const file = await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+  // The guide is an in-app pop-up with trusted sources, format steps and
+  // custom-font guidance, not a raw link out.
+  await page.getByRole("button", { name: "Font guide" }).click();
+  const guide = page.getByRole("dialog", { name: "Find or make your own typeface" });
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("heading", { name: "Where to get fonts" })).toBeVisible();
+  await expect(guide.getByRole("link", { name: /^Google Fonts/ })).toHaveAttribute(
+    "href",
+    "https://fonts.google.com",
+  );
+  await expect(guide.getByRole("link", { name: /^Fontshare/ })).toHaveAttribute(
+    "href",
+    "https://www.fontshare.com",
+  );
+  await expect(guide.getByText(/FontForge, Glyphs or FontLab/)).toBeVisible();
+  await expect(guide.getByText(/Check the licence/)).toBeVisible();
+  await expect(guide.getByText(/Where your fonts live/)).toBeVisible();
+  await guide.getByRole("button", { name: "Close" }).click();
+  await expect(guide).toBeHidden();
+
+  await page.getByRole("button", { name: /Change Headings font/ }).click();
+  const picker = page.getByRole("dialog", { name: "Choose a typeface for headings" });
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: /^Imported/ }).click();
+
+  const input = picker.getByLabel("Font file");
+  await input.setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("hello"),
+  });
+  await expect(picker.getByRole("alert")).toContainText("Unsupported file type.");
+
+  await input.setInputFiles({
+    name: "Fake.woff2",
+    mimeType: "font/woff2",
+    buffer: Buffer.from("not a real font"),
+  });
+  await expect(picker.getByRole("alert")).toContainText(
+    "does not look like a valid WOFF2, WOFF, TTF or OTF font.",
+  );
+
+  // Use a real WOFF2 emitted by the production build.
+  const mediaDir = path.join(process.cwd(), "out", "_next", "static", "media");
+  const woff2 = readdirSync(mediaDir).find((name) => name.endsWith(".woff2"));
+  expect(woff2).toBeTruthy();
+  const fixture = path.join(dir, "E2E Display.woff2");
+  copyFileSync(path.join(mediaDir, woff2!), fixture);
+
+  await input.setInputFiles(fixture);
+  await expect(picker.getByRole("status")).toContainText(
+    "Imported “E2E Display” and applied it to Headings.",
+  );
+  await expect(picker.getByText("E2E Display", { exact: true })).toBeVisible();
+  await expect(picker.getByText(/Used for Headings/)).toBeVisible();
+
+  // Importing a font is a browser preference, not a database change.
+  await expect(page.getByRole("button", { name: "Save a copy" })).toBeDisabled();
+
+  const stored = await page.evaluate(() => {
+    const css = document.documentElement.style.getPropertyValue("--ff-display");
+    return {
+      raw: localStorage.getItem("np_font_display"),
+      css,
+      family: css.split(",")[0]!.replace(/"/g, ""),
+    };
+  });
+  expect(stored.raw).toMatch(/^imported:f-/);
+  expect(stored.css).toBe(`"${stored.family}", var(--ff-default-display)`);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (family) =>
+          Array.from(document.fonts).some(
+            (face) => face.family.replace(/["']/g, "") === family && face.status === "loaded",
+          ),
+        stored.family,
+      ),
+    )
+    .toBe(true);
+
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(picker).toBeHidden();
+
+  // Hard refresh: the boot script sets the role before paint, and the
+  // provider re-registers the FontFace from IndexedDB.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  const boot = await page.evaluate(() => ({
+    raw: localStorage.getItem("np_font_display"),
+    css: document.documentElement.style.getPropertyValue("--ff-display"),
+  }));
+  expect(boot.raw).toBe(stored.raw);
+  expect(boot.css).toBe(`"${stored.family}", var(--ff-default-display)`);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (family) =>
+          Array.from(document.fonts).some(
+            (face) => face.family.replace(/["']/g, "") === family && face.status === "loaded",
+          ),
+        stored.family,
+      ),
+    )
+    .toBe(true);
+
+  await page.goto("/settings/");
+  await reopenFile(page, file);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: /Change Headings font — currently E2E Display \(Imported\)/,
+    }),
+  ).toBeVisible();
+
+  // Reset returns the roles to bundled defaults and keeps the imported file.
+  await page.getByRole("button", { name: "Reset typefaces" }).click();
+  await expect(
+    page.getByRole("button", {
+      name: /Change Headings font — currently Fraunces \(Bundled\)/,
+    }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      raw: localStorage.getItem("np_font_display"),
+      css: document.documentElement.style.getPropertyValue("--ff-display"),
+    })),
+  ).toEqual({ raw: null, css: "" });
+
+  await page.getByRole("button", { name: /Change Headings font/ }).click();
+  const afterReset = page.getByRole("dialog", { name: "Choose a typeface for headings" });
+  await afterReset.getByRole("button", { name: /^Imported/ }).click();
+  await expect(afterReset.getByText("E2E Display", { exact: true })).toBeVisible();
+  await afterReset.getByRole("button", { name: /E2E Display woff2/ }).click();
+  await expect(afterReset.getByRole("status")).toContainText("E2E Display applied to Headings.");
+
+  // Deleting requires confirmation, removes the bytes and resets its roles.
+  await afterReset.getByRole("button", { name: "Delete E2E Display" }).click();
+  await expect(
+    afterReset.getByText(/Delete “E2E Display” from this browser\?/),
+  ).toBeVisible();
+  await expect(afterReset.getByText(/Headings will return to the bundled default/)).toBeVisible();
+  await afterReset.getByRole("button", { name: "Delete font" }).click();
+  await expect(afterReset.getByText("No imported fonts yet.")).toBeVisible();
+  await expect(afterReset.getByRole("status")).toContainText("Deleted the imported font.");
+  await afterReset.getByRole("button", { name: "Done" }).click();
+
+  await expect(
+    page
+      .getByRole("status")
+      .filter({
+        hasText:
+          "Headings returned to the bundled default because the imported font was deleted.",
+      }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: /Change Headings font — currently Fraunces \(Bundled\)/,
+    }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(async () => {
+      const counts = await new Promise<{ library: number; files: number }>(
+        (resolve, reject) => {
+          const request = indexedDB.open("nutriplan-fonts");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const transaction = db.transaction(["library", "files"], "readonly");
+            const library = transaction.objectStore("library").count();
+            const files = transaction.objectStore("files").count();
+            transaction.oncomplete = () => {
+              db.close();
+              resolve({ library: library.result, files: files.result });
+            };
+            transaction.onerror = () => reject(transaction.error);
+          };
+        },
+      );
+      return {
+        counts,
+        raw: localStorage.getItem("np_font_display"),
+        css: document.documentElement.style.getPropertyValue("--ff-display"),
+      };
+    }),
+  ).toEqual({ counts: { library: 0, files: 0 }, raw: null, css: "" });
+});
+
+test("installed fonts scan, manual validation, use for all roles and reset", async ({ page }) => {
+  // Same slow CI WebKit stability checks as the import flow; the confirmation
+  // round-trips add several more clicks.
+  test.slow();
+  await openApp(page);
+  await createFile(page);
+  await page.getByLabel("Settings").click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+
+  // Stand in for the Chromium-only Local Font Access API in both engines.
+  await page.evaluate(() => {
+    Object.defineProperty(window, "queryLocalFonts", {
+      configurable: true,
+      value: async () => [{ family: "Menlo" }, { family: "Inter" }, { family: "Inter" }],
+    });
+  });
+
+  await page.getByRole("button", { name: /Change Headings font/ }).click();
+  const picker = page.getByRole("dialog", { name: "Choose a typeface for headings" });
+  await picker.getByRole("button", { name: /^Installed$/ }).click();
+  await picker.getByRole("button", { name: "Scan installed fonts" }).click();
+
+  const search = picker.getByPlaceholder("Search 2 installed families");
+  await expect(search).toBeVisible();
+  await expect(picker.getByRole("button", { name: /Menlo/ })).toBeVisible();
+  await expect(picker.getByRole("button", { name: /Inter/ })).toBeVisible();
+  await search.fill("men");
+  await expect(picker.getByRole("button", { name: /Inter/ })).toHaveCount(0);
+  await picker.getByRole("button", { name: /Menlo/ }).click();
+  await expect(picker.getByRole("status")).toContainText("Menlo applied to Headings.");
+  expect(await page.evaluate(() => localStorage.getItem("np_font_display"))).toBe("local:Menlo");
+
+  await picker.getByRole("button", { name: "Use for all roles" }).click();
+  await expect(
+    picker.getByText("Are you sure? Use Menlo for all four roles."),
+  ).toBeVisible();
+  await picker.getByRole("button", { name: "No, cancel" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("np_font_body"))).toBeNull();
+  await picker.getByRole("button", { name: "Use for all roles" }).click();
+  await picker.getByRole("button", { name: "Yes, use all" }).click();
+  await expect(picker.getByRole("status")).toContainText("Applied Menlo to all four roles.");
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("np_font_display"),
+      localStorage.getItem("np_font_body"),
+      localStorage.getItem("np_font_ledger"),
+      localStorage.getItem("np_font_mono"),
+      document.documentElement.style.getPropertyValue("--ff-mono"),
+    ]),
+  ).toEqual([
+    "local:Menlo",
+    "local:Menlo",
+    "local:Menlo",
+    "local:Menlo",
+    '"Menlo", var(--ff-default-mono)',
+  ]);
+
+  // A typed family the browser cannot resolve is refused before saving.
+  await picker.getByLabel("Use an installed font by name").fill("No Such E2E Family");
+  await picker.getByRole("button", { name: "Apply name" }).click();
+  await expect(picker.getByRole("alert")).toContainText(
+    "Could not find “No Such E2E Family” on this device.",
+  );
+
+  // Reset to defaults sits beside Done, confirms inline, and resets all roles.
+  await picker.getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(
+    picker.getByText("Are you sure? Reset all four roles to defaults."),
+  ).toBeVisible();
+  await picker.getByRole("button", { name: "No, cancel" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("np_font_display"))).toBe(
+    "local:Menlo",
+  );
+  await picker.getByRole("button", { name: "Reset to defaults" }).click();
+  await picker.getByRole("button", { name: "Yes, reset" }).click();
+  await expect(picker.getByRole("status")).toContainText(
+    "All four roles reset to their bundled defaults.",
+  );
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("np_font_display"),
+      localStorage.getItem("np_font_body"),
+      localStorage.getItem("np_font_ledger"),
+      localStorage.getItem("np_font_mono"),
+      document.documentElement.style.getPropertyValue("--ff-display"),
+      document.documentElement.style.getPropertyValue("--ff-mono"),
+    ]),
+  ).toEqual([null, null, null, null, "", ""]);
+  await picker.getByRole("button", { name: "Done" }).click();
+  for (const [label, font] of [
+    ["Headings", "Fraunces"],
+    ["Body", "Instrument Sans"],
+    ["Numbers & stats", "Space Mono"],
+    ["Code & technical", "System mono"],
+  ] as const) {
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`Change ${label} font — currently ${font} \\(Bundled\\)`),
+      }),
+    ).toBeVisible();
+  }
+
+  // Use for all roles is enabled on a bundled face and applies that face
+  // rather than resetting every role to its own bundled default.
+  await page.getByRole("button", { name: /Change Headings font/ }).click();
+  const bundledPicker = page.getByRole("dialog", { name: "Choose a typeface for headings" });
+  const useAll = bundledPicker.getByRole("button", { name: "Use for all roles" });
+  await expect(useAll).toBeEnabled();
+  await useAll.click();
+  await expect(
+    bundledPicker.getByText("Are you sure? Use Fraunces for all four roles."),
+  ).toBeVisible();
+  await bundledPicker.getByRole("button", { name: "Yes, use all" }).click();
+  await expect(bundledPicker.getByRole("status")).toContainText(
+    "Applied Fraunces to all four roles.",
+  );
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("np_font_display"),
+      localStorage.getItem("np_font_body"),
+      localStorage.getItem("np_font_ledger"),
+      localStorage.getItem("np_font_mono"),
+      document.documentElement.style.getPropertyValue("--ff-display"),
+      document.documentElement.style.getPropertyValue("--ff-sans"),
+      document.documentElement.style.getPropertyValue("--ff-ledger"),
+      document.documentElement.style.getPropertyValue("--ff-mono"),
+    ]),
+  ).toEqual([
+    null,
+    "bundled:display",
+    "bundled:display",
+    "bundled:display",
+    "",
+    "var(--ff-default-display)",
+    "var(--ff-default-display)",
+    "var(--ff-default-display)",
+  ]);
+  await bundledPicker.getByRole("button", { name: "Done" }).click();
+  for (const label of ["Headings", "Body", "Numbers & stats", "Code & technical"]) {
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`Change ${label} font — currently Fraunces \\(Bundled\\)`),
+      }),
+    ).toBeVisible();
+  }
 });

@@ -80,9 +80,12 @@ diary and is documented in the UI and [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md).
 
 The active theme is selected by `data-theme` / `data-accent` / `data-motion` on
 `<html>`. The choice is stored in `localStorage`, and a tiny pre-paint script in
-`src/app/layout.tsx` applies it before the first paint, so there is no flash.
-The active person (`np_person`) and provider keys are also browser-local. None
-of them are written into the SQLite file.
+`src/lib/appearance-boot.ts` (emitted from `src/app/layout.tsx`) applies it
+before the first paint, so there is no flash. The same script applies saved
+typography choices (`np_font_*`) to the role CSS variables. The active person
+(`np_person`) and provider keys are also browser-local. None of them are written
+into the SQLite file. Imported font files live separately in the browser's
+IndexedDB `nutriplan-fonts` database; see [`FONTS.md`](FONTS.md).
 
 Components use semantic token names (`bg-surface`, `text-muted`). A new page
 inherits the palette; a new theme is one CSS block plus the token map.

@@ -89,15 +89,26 @@ Accents (`data-accent`) keep the same names (`forest | ocean | plum | ember`) �
 
 ## 4. Type
 
-| Role | Face | Notes |
-|---|---|---|
-| Display / headings | **Fraunces** (variable: `opsz`, `SOFT`) | 500–600; tight tracking (-0.02em); the "kitchen serif" |
-| Body | **Instrument Sans** | 400/500/600; warm grotesque, set 15–16 px/1.55 |
-| Ledger numerals | **Space Mono** | 400/700; ALL stats, kcal, percentages, chip microcopy-adjacent figures |
+Four typography roles carry the defaults below. They are bundled with the app,
+load before first paint and work offline; `Settings → Appearance → Typefaces`
+lets each role point at an installed family or an imported font file instead
+(selections in `localStorage`, imported bytes in IndexedDB, never in the SQLite
+file). No font is fetched from a CDN at runtime. A custom face is followed by
+the role's bundled default stack, so a missing face degrades to the default
+look rather than a browser last resort.
+
+| Role | Default face | Token (default) | Notes |
+|---|---|---|---|
+| Headings (`display`) | **Fraunces** (variable: `opsz`, `SOFT`) | `--ff-display` (`--ff-default-display`) | 500–600; tight tracking (-0.02em); the "kitchen serif" |
+| Body (`body`) | **Instrument Sans** | `--ff-sans` (`--ff-default-sans`) | 400/500/600; warm grotesque, set 15–16 px/1.55 |
+| Numbers & stats (`ledger`) | **Space Mono** | `--ff-ledger` (`--ff-default-ledger`) | 400/700; ALL stats, kcal, percentages, chip microcopy-adjacent figures |
+| Code & technical (`mono`) | System mono stack | `--ff-mono` (`--ff-default-mono`) | Logs, IDs, keys, timestamps and code |
 
 Scale (px): 12 · 13 (caption floor) · 15 (body) · 17 · 20 · 24 · 32 (page title) · 40 (hero numerals) · 56 (dossier).
 Display uses Fraunces 560 weight with `opsz` above 28 auto-emphasis via `font-variation-settings`.
-Line lengths ≤ 72 ch. All numerals `tabular-nums`.
+Line lengths ≤ 72 ch. All numerals `tabular-nums` — a custom Numbers & stats
+face should have tabular figures too. The full storage, validation and fallback
+contract is in [`../reference/FONTS.md`](../reference/FONTS.md).
 
 ## 5. Layout & depth
 

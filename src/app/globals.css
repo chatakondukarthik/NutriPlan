@@ -44,6 +44,7 @@
   --font-sans: var(--ff-sans);
   --font-display: var(--ff-display);
   --font-ledger: var(--ff-ledger);
+  --font-mono: var(--ff-mono);
 }
 
 /* ---------------------------------------------------------------- light */
@@ -89,9 +90,22 @@
   --plate-shadow: 0 18px 44px -18px oklch(0.22 0.05 55 / 0.4), 0 2px 0 0 oklch(1 0.01 85 / 0.5) inset;
   --skeleton-highlight: oklch(0.985 0.008 82);
 
-  --ff-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-  --ff-display: "Fraunces", ui-serif, Georgia, serif;
-  --ff-ledger: "Space Mono", ui-monospace, monospace;
+  /*
+   * Bundled faces live in --ff-default-* so a preview can still show the
+   * default while the active role variable points at an installed or
+   * imported font. next/font writes its hashed family names into the same
+   * variables from the root <html> class; a custom choice overrides the
+   * alias (--ff-*) inline before first paint.
+   */
+  --ff-default-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --ff-default-display: "Fraunces", ui-serif, Georgia, serif;
+  --ff-default-ledger: "Space Mono", ui-monospace, monospace;
+  --ff-default-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  --ff-sans: var(--ff-default-sans);
+  --ff-display: var(--ff-default-display);
+  --ff-ledger: var(--ff-default-ledger);
+  --ff-mono: var(--ff-default-mono);
 }
 
 /* --------------------------------------------------------------- accents */

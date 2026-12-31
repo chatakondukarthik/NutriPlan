@@ -227,9 +227,18 @@ export default function AboutPage() {
               refers to one of those foods; capturing a new food adds it to your file.
             </li>
             <li>
-              <strong className="text-ink/80">Appearance</strong> (mode, accent, motion), the active
-              person and AI/USDA keys are stored in this browser&apos;s local storage, not in the
-              SQLite file. Clearing site data loses the keys and preferences, not your diary.
+              <strong className="text-ink/80">Appearance</strong> (mode, accent, motion and
+              typeface choices), the active person and AI/USDA keys are stored in this
+              browser&apos;s local storage, not in the SQLite file. Clearing site data loses the
+              keys and preferences, not your diary.
+            </li>
+            <li>
+              <strong className="text-ink/80">Imported fonts</strong> live in a separate
+              browser-local font library (IndexedDB), not in your SQLite file and not in its
+              backups. They survive a hard refresh and work offline, but clearing site data
+              removes them, and they do not sync to another browser or device. Delete a font in
+              Settings → Appearance → Typefaces to remove it, or reset the typefaces to return
+              to the bundled defaults while keeping imported files.
             </li>
             <li>
               <strong className="text-ink/80">Nothing leaves this browser until you ask it to.</strong>{" "}

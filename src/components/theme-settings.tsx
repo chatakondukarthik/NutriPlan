@@ -4,6 +4,8 @@ import { motion, useAnimate } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { CheckIcon, MonitorIcon, MoonIcon, SparkleIcon, SunIcon } from "@/components/icons";
 import { useMotionEnabled, useTheme } from "@/components/theme-provider";
+import { useFonts } from "@/components/font-provider";
+import { TypefaceSettings } from "@/components/typeface-settings";
 import { SPRING } from "@/lib/motion/tokens";
 import {
   ACCENTS,
@@ -37,7 +39,7 @@ const TYPE_SAMPLES = [
   { label: "Display", sample: "Thali", token: "--font-display", className: "font-display text-xs" },
   { label: "Body", sample: "Meal", token: "--font-sans", className: "text-xs" },
   { label: "Ledger", sample: "338", token: "--font-ledger", className: "font-ledger text-[11px] tabular" },
-  { label: "Mono", sample: "01/04", token: ".font-mono", className: "font-mono text-[11px]" },
+  { label: "Mono", sample: "01/04", token: "--font-mono", className: "font-mono text-[11px]" },
 ] as const;
 
 function PreviewZone({
@@ -207,6 +209,7 @@ function MotionSpecimens({ enabled }: { enabled: boolean }) {
 
 export function ThemeSettingsPanel() {
   const { settings, setMode, setAccent, setMotion, setSound, setTransition, reset } = useTheme();
+  const { resetFontRoles } = useFonts();
   const motionEnabled = useMotionEnabled();
   const [demoButton, setDemoButton] = useState("Primary");
   const [demoToggle, setDemoToggle] = useState(true);
@@ -309,6 +312,8 @@ export function ThemeSettingsPanel() {
           </div>
         </div>
 
+        <TypefaceSettings />
+
         {[
           {
             label: "Motion",
@@ -363,7 +368,10 @@ export function ThemeSettingsPanel() {
 
         <button
           type="button"
-          onClick={reset}
+          onClick={() => {
+            reset();
+            resetFontRoles();
+          }}
           className="mt-4 text-[11px] font-medium text-muted underline underline-offset-2 transition hover:text-ink"
         >
           Reset to defaults

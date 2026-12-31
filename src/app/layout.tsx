@@ -1,28 +1,30 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Instrument_Sans, Space_Mono } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
+import { FontProvider } from "@/components/font-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
+import { APPEARANCE_BOOT } from "@/lib/appearance-boot";
 import { nodeEnv } from "@/lib/runtime";
 import "./globals.css";
 
 const fraunces = Fraunces({
   subsets: ["latin"],
-  variable: "--ff-display",
+  variable: "--ff-default-display",
   axes: ["SOFT"],
   display: "swap",
 });
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--ff-sans",
+  variable: "--ff-default-sans",
   display: "swap",
 });
 
 const spaceMono = Space_Mono({
   subsets: ["latin"],
   weight: ["400", "700"],
-  variable: "--ff-ledger",
+  variable: "--ff-default-ledger",
   display: "swap",
 });
 
@@ -52,15 +54,6 @@ export const viewport: Viewport = {
   ],
 };
 
-/**
- * Apply the saved palette before first paint.
- *
- * There is no server render to read localStorage, so without this a page would
- * flash the default light palette for one frame before React wakes up. It
- * only reads four non-secret preferences and never throws.
- */
-const THEME_BOOT = `(function(){try{var g=function(k){return localStorage.getItem(k)};var d=document.documentElement;var m=g('np_theme'),a=g('np_accent'),mo=g('np_motion'),s=g('np_sound');d.dataset.theme=(m==='light'||m==='dark'||m==='system')?m:'system';d.dataset.accent=(a==='forest'||a==='ocean'||a==='plum'||a==='ember')?a:'forest';d.dataset.motion=mo==='off'?'off':'on';d.dataset.sound=s==='off'?'off':'on';}catch(e){}})()`;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -73,12 +66,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${fraunces.variable} ${instrumentSans.variable} ${spaceMono.variable}`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT }} />
       </head>
       <body className="grain flex h-[100dvh] flex-col overflow-hidden text-ink antialiased">
         <ServiceWorkerRegistrar enabled={nodeEnv("NODE_ENV") === "production"} />
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          <FontProvider>
+            <AppShell>{children}</AppShell>
+          </FontProvider>
         </ThemeProvider>
       </body>
     </html>
