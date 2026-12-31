@@ -38,8 +38,11 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   expect: { timeout: 8_000 },
-  fullyParallel: false,
-  workers: 1,
+  // Every test gets its own browser context and temporary SQLite files, so
+  // tests in the same file can run in parallel across workers. CI's standard
+  // Ubuntu runner has 4 vCPUs; more workers than that mostly add contention.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),
   // Retries still produce a trace and a "flaky" label, but they must not turn

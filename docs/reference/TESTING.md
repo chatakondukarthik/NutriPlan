@@ -98,6 +98,13 @@ exists so Node 26 does not emit an `ExperimentalWarning` during node tests.
 browser hides `showSaveFilePicker`/`showOpenFilePicker`, so the test exercises
 the same file-input/download path Safari, Firefox and mobile use.
 
+The suite is fully parallel: every test gets a fresh browser context and its
+own temporary SQLite directory, with no shared mutable state. CI runs 4
+workers (the standard Ubuntu runner's 4 vCPUs); locally Playwright uses its
+default of half the logical cores unless overridden with `--workers=N`. A
+worker is a parallel browser process, so raising it beyond available CPU or
+memory makes slow WebKit click-stability checks contend rather than speed up.
+
 | Case | What it proves |
 |---|---|
 | Gate renders first | No DB-backed page runs before a file is open; deep links are gated; a download-mode browser shows no misleading Save button |
