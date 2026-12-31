@@ -1,7 +1,7 @@
 # Releases and versioning
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-30
+**Last verified:** 2026-12-31
 
 NutriPlan ships one public build from `main`, as a static export. The version
 answers one question for the person using the app: *is this build newer than
@@ -16,7 +16,7 @@ travel inside the SQLite file.
 
 | Place | Reads from | What it shows |
 |---|---|---|
-| Footer | `APP_VERSION` | A quiet `v0.5.0` mark; click opens the newest note |
+| Footer | `APP_VERSION` | A quiet `v0.5.1` mark; click opens the newest note |
 | Settings → About this build | `APP_VERSION`, `LATEST_RELEASE` | The running version, its date, and two ways to read the note |
 | About → Release history | `RELEASES` | Every public release, newest first; newest expanded, older entries collapsed in a scrollable list with a Show 2/3/4/5/All limit and links |
 | First-open dialog | `LATEST_RELEASE` | The newest note, once per browser |
