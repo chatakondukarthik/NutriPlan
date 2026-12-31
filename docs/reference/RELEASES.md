@@ -215,7 +215,7 @@ before merge/production. Leave it unchecked for a normal release.
 | Target | The exact `main` merge commit; verify the hash | The exact candidate commit; write its hash and preview URL in the notes |
 | **Set as a pre-release** | Off | On |
 | **Set as latest release** | On (GitHub marks it Latest) | Off/disabled; never mark a pre-release latest |
-| In-app `RELEASES` | Must already contain this `vX.Y.Z` entry | Same entry may exist on the candidate branch; it does not enter `main` until the PR merges |
+| In-app `RELEASES` | Must already contain this `vX.Y.Z` entry | Same base `vX.Y.Z` entry may exist on the candidate branch; it does not enter `main` until the PR merges |
 
 Do not mark an ordinary patch or minor as a pre-release just because it is
 new, and do not publish a second GitHub release for the same app version.
@@ -241,8 +241,11 @@ Use the version tag plus the in-app title, for example
   and production deploy.
 - Optional manual check: <browser and scenario>.
 
-**Full Changelog**: https://github.com/.../compare/<previous-tag>...<tag>
+**Full Changelog**: https://github.com/chatakondukarthik/NutriPlan/compare/<previous-tag>...<tag>
 ```
+
+For the first tagged release there is no previous tag; omit the
+**Full Changelog** line rather than linking to the whole repository.
 
 Rules for the notes:
 
