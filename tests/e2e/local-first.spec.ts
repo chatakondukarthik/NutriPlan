@@ -112,6 +112,49 @@ test("the gate renders before any database is open", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^settings$/i })).toHaveCount(0);
 });
 
+test("the gate finishes checking when an old tab blocks the file database", async ({
+  page,
+  context,
+}) => {
+  // An old NutriPlan tab can still hold the previous IndexedDB version open.
+  // The version-2 upgrade is then blocked; the gate must explain and offer its
+  // actions instead of remaining on "Looking for your last ledger…" forever.
+  const holder = await context.newPage();
+  await holder.goto("/offline/");
+  await holder.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("nutridex-file", 1);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains("handles")) {
+            database.createObjectStore("handles", { keyPath: "id" });
+          }
+          if (!database.objectStoreNames.contains("recovery")) {
+            database.createObjectStore("recovery", { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => {
+          (window as Window & { heldDatabase?: IDBDatabase }).heldDatabase = request.result;
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      }),
+  );
+
+  await openApp(page);
+  await expect(page.getByRole("button", { name: /open file/i })).toBeVisible();
+  await expect(page.locator('main [role="alert"]')).toContainText(
+    /Close the other NutriPlan tabs|did not respond while checking its saved file/,
+  );
+
+  // Closing the old tab releases the upgrade; a fresh load reads normally.
+  await holder.close();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /open file/i })).toBeVisible();
+  await expect(page.locator('main [role="alert"]')).toHaveCount(0);
+});
+
 test("shows the offline shell for a page that was never cached", async ({ page, context }) => {
   await openApp(page);
 

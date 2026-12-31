@@ -10,6 +10,8 @@ import { setWriteListener, setWritesBlocked } from "@/lib/db/sqlite";
 import { db } from "@/lib/db/client";
 import { notifyDataChanged } from "@/lib/client-store";
 import { planBoot } from "@/lib/file-boot";
+import { IDB_OPEN_TIMEOUT_MS, openIdbDatabase } from "@/lib/idb";
+import { TimeoutError, withTimeout } from "@/lib/with-timeout";
 
 /**
  * The user's file is the only durable store.
@@ -119,6 +121,8 @@ const CURRENT_HANDLE = "current";
 const CURRENT_RECOVERY = "current";
 const RECOVERY_DEBOUNCE_MS = 300;
 const AUTO_OPEN_KEY = "np_autoresume";
+/** Automatic boot may read a large file over a slow disk, but not forever. */
+const BOOT_DISK_READ_TIMEOUT_MS = 15_000;
 
 export const initialFileState: FileState = {
   status: "closed",
@@ -204,26 +208,56 @@ function rememberAutoOpen(enabled: boolean): void {
 
 /* ----------------------------------------------------------------- IndexedDB */
 
+const BOOT_STORAGE_TIMEOUT_MESSAGE =
+  "This browser did not respond while checking its saved file. Close other NutriPlan tabs and reload.";
+
 function openIdb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === "undefined") {
-      reject(new Error("This browser does not expose IndexedDB."));
-      return;
-    }
-    const request = indexedDB.open(HANDLE_DB, HANDLE_DB_VERSION);
-    request.onupgradeneeded = () => {
-      const database = request.result;
+  return openIdbDatabase(
+    HANDLE_DB,
+    HANDLE_DB_VERSION,
+    (database) => {
       if (!database.objectStoreNames.contains(HANDLE_STORE)) {
         database.createObjectStore(HANDLE_STORE, { keyPath: "id" });
       }
       if (!database.objectStoreNames.contains(RECOVERY_STORE)) {
         database.createObjectStore(RECOVERY_STORE, { keyPath: "id" });
       }
+    },
+    {
+      unavailable: "This browser does not expose IndexedDB.",
+      blocked: "Close the other NutriPlan tabs so this browser can finish setting up.",
+      timeout: BOOT_STORAGE_TIMEOUT_MESSAGE,
+      failed: "Could not open IndexedDB.",
+    },
+  );
+}
+
+function runStore<T>(
+  database: IDBDatabase,
+  storeName: string,
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      callback();
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Could not open IndexedDB."));
-    request.onblocked = () =>
-      reject(new Error("Close the other NutriPlan tabs so this browser can finish setting up."));
+    try {
+      const transaction = database.transaction(storeName, mode);
+      const request = run(transaction.objectStore(storeName));
+      request.onsuccess = () => finish(() => resolve(request.result));
+      request.onerror = () =>
+        finish(() => reject(request.error ?? new Error("IndexedDB request failed.")));
+      transaction.onerror = () =>
+        finish(() => reject(transaction.error ?? new Error("IndexedDB failed.")));
+      transaction.onabort = () =>
+        finish(() => reject(transaction.error ?? new Error("IndexedDB was aborted.")));
+    } catch (error) {
+      finish(() => reject(error));
+    }
   });
 }
 
@@ -234,15 +268,53 @@ async function withStore<T>(
 ): Promise<T> {
   const database = await openIdb();
   try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = database.transaction(storeName, mode);
-      const request = run(transaction.objectStore(storeName));
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed."));
-      transaction.onerror = () => reject(transaction.error ?? new Error("IndexedDB failed."));
-    });
+    return await runStore(database, storeName, mode, run);
   } finally {
     database.close();
+  }
+}
+
+/**
+ * Boot reads both records through one connection. Opening twice while an
+ * upgrade is blocked queues a request that browsers may never settle; one
+ * bounded open fails cleanly and lets the gate show its options instead.
+ */
+async function readBootRecords(includeHandle: boolean): Promise<{
+  remembered: RememberedHandle | null;
+  recovery: RecoveryRecord | null;
+  error: string | null;
+}> {
+  let database: IDBDatabase | null = null;
+  try {
+    database = await openIdb();
+    const connection = database;
+    const records = await withTimeout(
+      (async () => {
+        const remembered = includeHandle
+          ? ((await runStore<RememberedHandle | undefined>(
+              connection,
+              HANDLE_STORE,
+              "readonly",
+              (store) => store.get(CURRENT_HANDLE) as IDBRequest<RememberedHandle | undefined>,
+            )) ?? null)
+          : null;
+        const recovery =
+          (await runStore<RecoveryRecord | undefined>(
+            connection,
+            RECOVERY_STORE,
+            "readonly",
+            (store) => store.get(CURRENT_RECOVERY) as IDBRequest<RecoveryRecord | undefined>,
+          )) ?? null;
+        return { remembered, recovery };
+      })(),
+      IDB_OPEN_TIMEOUT_MS,
+      BOOT_STORAGE_TIMEOUT_MESSAGE,
+    );
+    return { ...records, error: null };
+  } catch (error) {
+    return { remembered: null, recovery: null, error: errorMessage(error) };
+  } finally {
+    database?.close();
   }
 }
 
@@ -776,80 +848,101 @@ export async function initializeFileState(): Promise<void> {
     // Persistence is an optimisation for the working copy, not a requirement.
   }
 
-  const supports = canUseFileSystemAccess();
-  const remembered = supports ? await recallHandle() : null;
-  cachedHandle = remembered?.handle ?? null;
-  const recovery = await readRecovery();
-
-  let disk: Awaited<ReturnType<typeof readHandle>> | null = null;
-  if (remembered) {
-    try {
-      disk = await readHandle(remembered.handle);
-    } catch {
-      disk = null;
-    }
-  }
-
-  const plan = planBoot({
-    autoOpen: autoOpenEnabled(),
-    hasHandle: Boolean(remembered),
-    diskRead: disk ? "ok" : "failed",
-    diskHash: disk?.hash ?? null,
-    recovery: recovery
-      ? { baseHash: recovery.baseHash, dirty: recovery.dirty }
-      : null,
-  });
-
-  emit({
-    rememberedName: remembered?.name ?? recovery?.name ?? null,
-    rememberedFile: Boolean(remembered),
-  });
-
-  let usingRecovery = false;
   try {
-    if (plan.action === "open-disk" && disk && remembered) {
-      await openDisk(disk, remembered.handle);
-    } else if (plan.action === "recover" && recovery) {
-      usingRecovery = true;
-      const bound =
-        plan.bindHandle && remembered?.name === recovery.name ? remembered.handle : null;
-      const notice = plan.dirty
-        ? bound
-          ? `Recovered unsaved changes from this browser. Save writes them to ${recovery.name}.`
-          : "Recovered unsaved changes from this browser. Save a copy to keep them."
-        : bound
-          ? `Continuing from this browser's copy of ${recovery.name}. Reconnect your file to keep saving into it.`
-          : `Continuing from this browser's working copy of ${recovery.name}. Open your file to keep saving into it.`;
-      await openRecovery(recovery, bound, notice);
-    } else {
+    const supports = canUseFileSystemAccess();
+    const boot = await readBootRecords(supports);
+    const remembered = boot.remembered;
+    const recovery = boot.recovery;
+    cachedHandle = remembered?.handle ?? null;
+    let bootError = boot.error;
+
+    let disk: Awaited<ReturnType<typeof readHandle>> | null = null;
+    if (remembered) {
+      try {
+        disk = await withTimeout(
+          readHandle(remembered.handle),
+          BOOT_DISK_READ_TIMEOUT_MS,
+          `Reading ${remembered.name} took too long. Reconnect to try again.`,
+        );
+      } catch (error) {
+        disk = null;
+        if (error instanceof TimeoutError) bootError = errorMessage(error);
+      }
+    }
+
+    const plan = planBoot({
+      autoOpen: autoOpenEnabled(),
+      hasHandle: Boolean(remembered),
+      diskRead: disk ? "ok" : "failed",
+      diskHash: disk?.hash ?? null,
+      recovery: recovery
+        ? { baseHash: recovery.baseHash, dirty: recovery.dirty }
+        : null,
+    });
+
+    emit({
+      rememberedName: remembered?.name ?? recovery?.name ?? null,
+      rememberedFile: Boolean(remembered),
+      ...(bootError ? { error: bootError } : {}),
+    });
+
+    let usingRecovery = false;
+    try {
+      if (plan.action === "open-disk" && disk && remembered) {
+        await openDisk(disk, remembered.handle);
+      } else if (plan.action === "recover" && recovery) {
+        usingRecovery = true;
+        const bound =
+          plan.bindHandle && remembered?.name === recovery.name ? remembered.handle : null;
+        const notice = plan.dirty
+          ? bound
+            ? `Recovered unsaved changes from this browser. Save writes them to ${recovery.name}.`
+            : "Recovered unsaved changes from this browser. Save a copy to keep them."
+          : bound
+            ? `Continuing from this browser's copy of ${recovery.name}. Reconnect your file to keep saving into it.`
+            : `Continuing from this browser's working copy of ${recovery.name}. Open your file to keep saving into it.`;
+        await openRecovery(recovery, bound, notice);
+      } else {
+        emit({
+          initializing: false,
+          transitioning: null,
+          rememberedChanged: plan.changed,
+          recovery:
+            plan.action === "gate" && recovery && plan.dirty ? recoveryInfo(recovery) : null,
+        });
+      }
+    } catch (error) {
+      const message = errorMessage(error);
+      const newerSchema = /newer version of NutriPlan/i.test(message);
+      // A working copy that cannot be booted would trap every reload. Drop it
+      // and let the person open the real file. A copy from a newer app version
+      // is kept: upgrading may make it readable again.
+      if (usingRecovery && !newerSchema) await deleteRecovery().catch(() => {});
+      closeDatabase();
       emit({
         initializing: false,
         transitioning: null,
-        rememberedChanged: plan.changed,
+        status: "closed",
         recovery:
-          plan.action === "gate" && recovery && plan.dirty ? recoveryInfo(recovery) : null,
+          recovery && !usingRecovery && !newerSchema ? recoveryInfo(recovery) : null,
+        error: usingRecovery
+          ? newerSchema
+            ? "The browser's working copy was saved by a newer version of NutriPlan. Open your file or use the newer app."
+            : "The browser's working copy could not be opened. Open your file to continue."
+          : message,
       });
     }
   } catch (error) {
-    const message = errorMessage(error);
-    const newerSchema = /newer version of NutriPlan/i.test(message);
-    // A working copy that cannot be booted would trap every reload. Drop it
-    // and let the person open the real file. A copy from a newer app version
-    // is kept: upgrading may make it readable again.
-    if (usingRecovery && !newerSchema) await deleteRecovery();
+    // No boot step may leave the gate checking forever.
     closeDatabase();
     emit({
       initializing: false,
       transitioning: null,
       status: "closed",
-      recovery:
-        recovery && !usingRecovery && !newerSchema ? recoveryInfo(recovery) : null,
-      error: usingRecovery
-        ? newerSchema
-          ? "The browser's working copy was saved by a newer version of NutriPlan. Open your file or use the newer app."
-          : "The browser's working copy could not be opened. Open your file to continue."
-        : message,
+      error: errorMessage(error),
     });
+  } finally {
+    if (state.initializing) emit({ initializing: false, transitioning: null });
   }
 }
 

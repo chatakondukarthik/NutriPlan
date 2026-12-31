@@ -289,6 +289,8 @@ That is a local browser issue, not an app failure.
 | `both async and sync fetching of the wasm failed` | `.wasm` served with the wrong MIME type or missing | serve `sql-wasm.wasm` as `application/wasm`; keep it in `out/` |
 | `Failed to execute 'compile' on 'WebAssembly'` | CSP missing `'wasm-unsafe-eval'` | apply the headers from `public/_headers` |
 | The app reloads to the file gate | the browser cannot read the remembered handle without a click, has no handle, or the disk file changed | choose the file again, or use **Recover unsaved changes** when offered; the working copy is not the file |
+| Gate says to close other NutriPlan tabs or that the saved file did not respond | another tab or old window holds the IndexedDB upgrade open, or browser storage stalled | close other NutriPlan tabs and reload; the gate still offers Open file and Create file |
+| Gate keeps "Checking" forever | obsolete build before bounded boot checks | update to the current build; boot opens are now timed out and always reach the gate |
 | Unsaved edits reappear as `browser copy` | the tab was reloaded before saving; the working copy restored them | save or download a copy, then reconnect the file if needed |
 | Save says the file changed on disk | another tab, editor or sync client wrote it | reload/reopen the file; do not overwrite |
 | Save says read-only | another tab owns the file | take over editing or close the other tab |

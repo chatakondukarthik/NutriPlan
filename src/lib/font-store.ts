@@ -1,4 +1,5 @@
 import { isFontFormat, isValidFontId, type FontFormat } from "@/lib/fonts";
+import { openIdbDatabase } from "@/lib/idb";
 
 /**
  * The browser-local font library.
@@ -31,26 +32,25 @@ interface StoredFontFile {
 }
 
 function openFontDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === "undefined") {
-      reject(new Error("This browser does not expose IndexedDB."));
-      return;
-    }
-    const request = indexedDB.open(FONT_DB_NAME, FONT_DB_VERSION);
-    request.onupgradeneeded = () => {
-      const database = request.result;
+  return openIdbDatabase(
+    FONT_DB_NAME,
+    FONT_DB_VERSION,
+    (database) => {
       if (!database.objectStoreNames.contains(LIBRARY_STORE)) {
         database.createObjectStore(LIBRARY_STORE, { keyPath: "id" });
       }
       if (!database.objectStoreNames.contains(FILES_STORE)) {
         database.createObjectStore(FILES_STORE, { keyPath: "id" });
       }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Could not open the font library."));
-    request.onblocked = () =>
-      reject(new Error("Close other NutriPlan tabs so this browser can open the font library."));
-  });
+    },
+    {
+      unavailable: "This browser does not expose IndexedDB.",
+      blocked: "Close other NutriPlan tabs so this browser can open the font library.",
+      timeout:
+        "The font library did not respond. Close other NutriPlan tabs and reload to try again.",
+      failed: "Could not open the font library.",
+    },
+  );
 }
 
 function recordMeta(value: unknown): ImportedFontMeta | null {
