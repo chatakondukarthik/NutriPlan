@@ -12,8 +12,9 @@ and the in-memory database, its IndexedDB working copy, the IndexedDB font
 library and `localStorage` are readable by a process or extension running as
 that user. A browser app cannot protect against its own host.
 **Mitigation:** use full-disk encryption and a browser profile you trust. The
-file is opened explicitly. The browser working copy exists only for reload
-recovery, is not encrypted, and is removed by **Close** or clearing site data.
+file is opened explicitly. The browser working copy exists only for reload and
+reopened-tab recovery, is not encrypted, and is removed by **Close** or clearing
+site data.
 SQL `DELETE` is not secure erase: freed pages can retain removed text until
 reused.
 

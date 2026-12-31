@@ -10,7 +10,7 @@
  * `.html` paths with a 308 redirect, and a cached redirected response cannot
  * back an offline navigation (the navigation fails with net::ERR_FAILED).
  */
-const VERSION = "nutriplan-v5";
+const VERSION = "nutriplan-v6";
 const SHELL = ["/offline/", "/icon.svg", "/favicon-32x32.png", "/manifest.json"];
 
 self.addEventListener("install", (event) => {

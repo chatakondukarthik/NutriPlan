@@ -25,9 +25,7 @@ const START_HEADING = /your food diary is a file you own/i;
 let dir: string;
 let consoleErrors: string[];
 
-test.beforeEach(async ({ page }) => {
-  dir = mkdtempSync(path.join(tmpdir(), "nutriplan-e2e-"));
-  consoleErrors = [];
+async function watchPage(page: Page): Promise<void> {
   page.on("console", (message) => {
     if (message.type() !== "error") return;
     // WebKit reports an in-flight Next prefetch that is aborted by a hard
@@ -47,6 +45,12 @@ test.beforeEach(async ({ page }) => {
       Object.defineProperty(window, name, { value: undefined, configurable: true });
     }
   });
+}
+
+test.beforeEach(async ({ page }) => {
+  dir = mkdtempSync(path.join(tmpdir(), "nutriplan-e2e-"));
+  consoleErrors = [];
+  await watchPage(page);
 });
 
 test.afterEach(() => {
@@ -89,15 +93,36 @@ async function chooseFile(page: Page, filePath: string): Promise<void> {
   await (await chooserEvent).setFiles(filePath);
 }
 
-/**
- * A hard navigation discards the in-memory database; without the File System
- * Access API there is no handle to reopen automatically, so the user picks
- * the file again. That is the product contract, not a bug.
- */
-async function reopenFile(page: Page, filePath: string): Promise<void> {
-  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
-  await chooseFile(page, filePath);
-  await expect(page.getByText("saved", { exact: true })).toBeVisible();
+async function waitForWorkingCopy(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const request = indexedDB.open("nutridex-file");
+            request.onerror = () => resolve(false);
+            request.onsuccess = () => {
+              const database = request.result;
+              if (!database.objectStoreNames.contains("recovery")) {
+                database.close();
+                resolve(false);
+                return;
+              }
+              const transaction = database.transaction(["recovery"], "readonly");
+              const get = transaction.objectStore("recovery").get("current");
+              transaction.oncomplete = () => {
+                database.close();
+                resolve(Boolean(get.result));
+              };
+              transaction.onerror = () => {
+                database.close();
+                resolve(false);
+              };
+            };
+          }),
+      ),
+    )
+    .toBe(true);
 }
 
 test("the gate renders before any database is open", async ({ page }) => {
@@ -110,6 +135,49 @@ test("the gate renders before any database is open", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^settings$/i })).toHaveCount(0);
+});
+
+test("the gate finishes checking when an old tab blocks the file database", async ({
+  page,
+  context,
+}) => {
+  // An old NutriPlan tab can still hold the previous IndexedDB version open.
+  // The version-2 upgrade is then blocked; the gate must explain and offer its
+  // actions instead of remaining on "Looking for your last ledger…" forever.
+  const holder = await context.newPage();
+  await holder.goto("/offline/");
+  await holder.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("nutridex-file", 1);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains("handles")) {
+            database.createObjectStore("handles", { keyPath: "id" });
+          }
+          if (!database.objectStoreNames.contains("recovery")) {
+            database.createObjectStore("recovery", { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => {
+          (window as Window & { heldDatabase?: IDBDatabase }).heldDatabase = request.result;
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      }),
+  );
+
+  await openApp(page);
+  await expect(page.getByRole("button", { name: /open file/i })).toBeVisible();
+  await expect(page.locator('main [role="alert"]')).toContainText(
+    /Close the other NutriPlan tabs|did not respond while checking its saved file/,
+  );
+
+  // Closing the old tab releases the upgrade; a fresh load reads normally.
+  await holder.close();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /open file/i })).toBeVisible();
+  await expect(page.locator('main [role="alert"]')).toHaveCount(0);
 });
 
 test("shows the offline shell for a page that was never cached", async ({ page, context }) => {
@@ -134,31 +202,60 @@ test("shows the offline shell for a page that was never cached", async ({ page, 
 
 test("creates a file, reads it back into the app, and reopens it", async ({ page }) => {
   await openApp(page);
-  const file = await createFile(page);
+  await createFile(page);
 
   // Client-side navigation keeps the open database in memory.
   await page.getByRole("link", { name: "Recipes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
 
-  // A hard link is gated, and the same file reopens into the query route.
+  // A hard link before paint has no in-memory database, but the browser
+  // working copy reopens the same file without choosing it again.
   await page.goto("/recipes/view/?id=missing");
-  await reopenFile(page, file);
   await expect(page.getByRole("heading", { name: "Recipe not found" })).toBeVisible();
+  await expect(page.getByText("browser copy", { exact: true }).first()).toBeVisible();
 
   // Download mode must say "Save a copy", never pretend to overwrite a file.
   await expect(page.getByRole("button", { name: "Save a copy" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 
-  // A reload returns to the gate, then the same file opens again.
+  // A reload also continues from the working copy.
   await page.reload();
-  await reopenFile(page, file);
+  await expect(page.getByRole("heading", { name: "Recipe not found" })).toBeVisible();
+  await expect(page.getByText("browser copy", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "Foods", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Spice Rack" })).toBeVisible();
 });
 
+test("reopens a clean file in a new tab and keeps Close explicit", async ({
+  page,
+  context,
+}) => {
+  await openApp(page);
+  await createFile(page);
+  await waitForWorkingCopy(page);
+  const url = page.url();
+
+  // Closing the tab and opening the same URL again keeps the file through the
+  // browser working copy even without a File System Access handle.
+  await page.close();
+  const next = await context.newPage();
+  await watchPage(next);
+  await next.goto(url);
+  await expect(next.getByText("browser copy", { exact: true }).first()).toBeVisible();
+  await expect(next.getByText("saved", { exact: true })).toBeVisible();
+  await expect(next.getByRole("button", { name: "Save a copy" })).toBeVisible();
+  await expect(next.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+
+  // Close is explicit: it removes the working copy and a reload stays gated.
+  await next.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(next.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  await next.reload();
+  await expect(next.getByRole("heading", { name: START_HEADING })).toBeVisible();
+});
+
 test("shows release notes once per browser and keeps the version findable", async ({ page }) => {
   await openApp(page);
-  const file = await createFile(page, "release-notes.sqlite", false);
+  await createFile(page, "release-notes.sqlite", false);
 
   const dialog = page.getByRole("dialog", { name: /what's new in v/i });
   await expect(dialog).toBeVisible();
@@ -185,7 +282,7 @@ test("shows release notes once per browser and keeps the version findable", asyn
 
   // The same browser, reopened on the same version, stays quiet.
   await page.reload();
-  await reopenFile(page, file);
+  await expect(page.getByText("browser copy", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // The footer mark is the deliberate way back to the note.
@@ -202,11 +299,12 @@ test("shows release notes once per browser and keeps the version findable", asyn
   await expect(page.getByRole("heading", { name: "Release history" })).toBeVisible();
   const history = page.locator("#release-notes");
   await expect(history.getByText("Current", { exact: true })).toBeVisible();
-  await expect(history.getByRole("button", { name: /v0\.3\.0/ })).toHaveAttribute(
+  await expect(history.getByRole("button", { name: /v0\.4\.0/ })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await expect(history.getByText("Name it your way")).toBeVisible();
+  await expect(history.getByText("Find your keys")).toBeVisible();
+  await expect(history.getByRole("button", { name: /v0\.3\.0/ })).toHaveCount(0);
 
   const picker = history.getByRole("group", { name: "Releases to show" });
   await expect(picker.getByRole("button", { name: "3", exact: true })).toHaveAttribute(
@@ -216,7 +314,7 @@ test("shows release notes once per browser and keeps the version findable", asyn
   await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveCount(0);
 
   await picker.getByRole("button", { name: "2", exact: true }).click();
-  await expect(history.getByRole("button", { name: /v0\.2\.0/ })).toHaveCount(0);
+  await expect(history.getByRole("button", { name: /v0\.4\.0/ })).toHaveCount(0);
 
   await picker.getByRole("button", { name: "All", exact: true }).click();
   await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveAttribute(
@@ -237,10 +335,9 @@ test("shows release notes once per browser and keeps the version findable", asyn
 
 test("downloads a portable copy on demand", async ({ page }) => {
   await openApp(page);
-  const file = await createFile(page);
+  await createFile(page);
 
   await page.goto("/settings/");
-  await reopenFile(page, file);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   const copyEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Back up a copy" }).click();
@@ -301,7 +398,14 @@ test("keeps AI and USDA keys in browser storage, not the database file", async (
 
   // Browser state survives a reload; the database file never carried the keys.
   await page.reload();
-  await reopenFile(page, copyPath);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByText("browser copy", { exact: true }).first()).toBeVisible();
+
+  // Opening the downloaded copy from disk still sees the browser-local keys.
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  await chooseFile(page, copyPath);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByText(/Key saved in this browser/)).toBeVisible();
   const reopenedAiPanel = page.locator("section", {
     has: page.getByRole("heading", { name: "AI access" }),
@@ -542,13 +646,13 @@ test("reading every page does not mark the file dirty", async ({ page }) => {
 
 test("disables Save and Save a copy until there are changes", async ({ page }) => {
   await openApp(page);
-  const file = await createFile(page);
+  await createFile(page);
 
   const saveCopy = page.getByRole("button", { name: "Save a copy" });
   await expect(saveCopy).toBeDisabled();
 
   await page.goto("/settings/");
-  await reopenFile(page, file);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Add person", exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Asha");
   await page.getByRole("button", { name: "Add person", exact: true }).click();
@@ -609,10 +713,10 @@ test("restores unsaved edits after a reload", async ({ page }) => {
 
 test("writes a change, saves the copy, and reads it back", async ({ page }) => {
   await openApp(page);
-  const file = await createFile(page);
+  await createFile(page);
 
   await page.goto("/settings/");
-  await reopenFile(page, file);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Add person", exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Priya");
   await page.getByRole("button", { name: "Add person", exact: true }).click();
@@ -634,8 +738,10 @@ test("writes a change, saves the copy, and reads it back", async ({ page }) => {
   raw.close();
 
   // Reopening the saved copy through the gate shows the change.
-  await page.goto("/settings/");
-  await reopenFile(page, savedPath);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  await chooseFile(page, savedPath);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("region", { name: "People" }).getByText("Priya")).toBeVisible();
 });
 
@@ -649,7 +755,8 @@ test("refuses a file saved by a newer schema and keeps the gate honest", async (
   raw.prepare("UPDATE schema_migrations SET version = 2").run();
   raw.close();
 
-  await page.goto("/");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
   await chooseFile(page, future);
 
   const message = page.getByRole("alert").filter({ hasText: /newer version of NutriPlan/i });
@@ -675,7 +782,7 @@ test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete"
   // this flow has enough steps to exceed the default 30s limit.
   test.slow();
   await openApp(page);
-  const file = await createFile(page);
+  await createFile(page);
   await page.getByLabel("Settings").click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 
@@ -763,10 +870,12 @@ test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete"
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toBeHidden();
 
-  // Hard refresh: the boot script sets the role before paint, and the
-  // provider re-registers the FontFace from IndexedDB.
+  // Hard refresh: the working copy restores the open file, the boot script
+  // sets the role before paint, and the provider re-registers the FontFace
+  // from IndexedDB.
   await page.reload();
-  await expect(page.getByRole("heading", { name: START_HEADING })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByText("browser copy", { exact: true }).first()).toBeVisible();
   const boot = await page.evaluate(() => ({
     raw: localStorage.getItem("np_font_display"),
     css: document.documentElement.style.getPropertyValue("--ff-display"),
@@ -785,9 +894,6 @@ test("font guide, real WOFF2 import, hard-refresh persistence, reset and delete"
     )
     .toBe(true);
 
-  await page.goto("/settings/");
-  await reopenFile(page, file);
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(
     page.getByRole("button", {
       name: /Change Headings font — currently E2E Display \(Imported\)/,

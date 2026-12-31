@@ -227,8 +227,9 @@ function StartScreen({ file }: { file: FileState }) {
             yourself; losing it loses the diary.
           </p>
           <p className="mt-2">
-            The browser also keeps a working copy so a reload can restore unsaved edits. That copy
-            is a convenience inside this browser, not the backup. Clearing site data removes it.
+            The browser also keeps a working copy so a reload or reopened tab can continue from the
+            open file and restore unsaved edits. That copy is a convenience inside this browser,
+            not the backup. Clearing site data removes it.
           </p>
         </details>
       </div>

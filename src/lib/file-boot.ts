@@ -4,11 +4,13 @@
  * This is a pure decision so the edge cases can be tested without a browser:
  * a reload is allowed to reopen a file only when the bytes on disk are still
  * the bytes this browser last saw. If they differ, the person gets a choice
- * instead of a silent overwrite. A browser copy with unsaved edits is restored
- * even when the on-disk file cannot be read without a user gesture, because
- * losing those edits is worse than showing a copy banner. The one exception is
- * an explicit Close: the gate may still offer the copy, but the app does not
- * reopen it on its own.
+ * instead of a silent overwrite. A browser without a File System Access handle
+ * has only its IndexedDB working copy, so that copy is restored whether it is
+ * clean or dirty; saving downloads a replacement copy. A copy with unsaved
+ * edits is also restored when a handle cannot be read without a user gesture,
+ * because losing those edits is worse than showing a copy banner. The one
+ * exception is an explicit Close: the gate may still offer the copy, but the
+ * app does not reopen it on its own.
  */
 
 export interface RecoverySummary {
@@ -76,14 +78,16 @@ export function planBoot(input: BootInput): BootPlan {
 
     // No usable handle, or the browser will not read it without a gesture.
     // Unreadable does not mean unchanged: the copy is opened as a browser
-    // copy, and Save re-checks the on-disk hash before writing.
+    // copy, and Save re-checks the on-disk hash before writing. Browsers with
+    // no handle have only this working copy, so reopen it even when clean;
+    // saving downloads a replacement copy.
     if (recovery.dirty) {
       return {
         action: "recover",
         changed: false,
         bindHandle: input.hasHandle,
         dirty: true,
-        reason: "unreadable",
+        reason: input.hasHandle ? "unreadable" : "no-handle",
       };
     }
     if (input.hasHandle) {
@@ -95,8 +99,13 @@ export function planBoot(input: BootInput): BootPlan {
         reason: "unreadable",
       };
     }
-    // A clean copy is not worth taking over the file-first gate.
-    return gate("no-handle", false, false);
+    return {
+      action: "recover",
+      changed: false,
+      bindHandle: false,
+      dirty: false,
+      reason: "no-handle",
+    };
   }
 
   if (input.hasHandle && readable) {

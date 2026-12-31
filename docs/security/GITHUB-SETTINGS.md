@@ -38,6 +38,12 @@ and **Settings → Branches**:
 - [ ] **Agent merge policy** — approvals are also a repository rule. An agent
       opens the pull request and stops; it does not merge, tag or publish.
       See `AGENTS.md` and `CONTRIBUTING.md`.
+- [ ] **GitHub Releases and tags** — follow the tag, pre-release and curated
+      note rules in
+      [`../reference/RELEASES.md`](../reference/RELEASES.md). Publish stable
+      releases only from a merged `main` commit after CI and the production
+      deploy job succeed; do not attach build artifacts. Only the owner
+      creates tags or publishes releases.
 - [ ] **Cloudflare Pages production gate** — in the Pages project, turn off
       **Enable automatic production branch deployments** under **Settings →
       Build → Branch control**, keep preview deployments on, create a **Deploy

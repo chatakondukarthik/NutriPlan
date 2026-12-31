@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { planBoot, type BootInput } from "@/lib/file-boot";
 
 /**
- * Reload must not silently replace unsaved work, and must not dump a person
- * back at the file gate when nothing changed. These cases pin the decision
- * table that sits between the remembered handle, the on-disk hash and the
- * browser recovery copy.
+ * Reload must not silently replace unsaved work, and must continue from the
+ * browser working copy when nothing changed. These cases pin the decision table
+ * that sits between the remembered handle, the on-disk hash and the browser
+ * recovery copy.
  */
 
 const CLEAN = { baseHash: "aaa", dirty: false } as const;
@@ -58,6 +58,25 @@ describe("planBoot", () => {
     expect(planBoot(input({ recovery: CLEAN }))).toMatchObject({
       action: "open-disk",
       changed: false,
+    });
+  });
+
+  it("restores a clean copy in browsers with no handle as a browser copy", () => {
+    expect(
+      planBoot(
+        input({
+          hasHandle: false,
+          diskRead: "failed",
+          diskHash: null,
+          recovery: CLEAN,
+        }),
+      ),
+    ).toMatchObject({
+      action: "recover",
+      changed: false,
+      bindHandle: false,
+      dirty: false,
+      reason: "no-handle",
     });
   });
 
@@ -129,20 +148,8 @@ describe("planBoot", () => {
       action: "recover",
       dirty: true,
       bindHandle: false,
+      reason: "no-handle",
     });
-  });
-
-  it("shows the file-first gate for a clean copy in browsers with no handle", () => {
-    expect(
-      planBoot(
-        input({
-          hasHandle: false,
-          diskRead: "failed",
-          diskHash: null,
-          recovery: CLEAN,
-        }),
-      ),
-    ).toMatchObject({ action: "gate", reason: "no-handle" });
   });
 
   it("shows the gate when the remembered handle cannot be read and there is no copy", () => {

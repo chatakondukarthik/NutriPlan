@@ -12,7 +12,7 @@ file, the keys or the browser session?"
 |---|---|
 | Food, recipe, plan and diary rows | Health and dietary history; personal by nature |
 | The user-chosen `.sqlite` file | The whole database and the backup |
-| The IndexedDB working copy | A browser-local copy of the open database for reload recovery |
+| The IndexedDB working copy | A browser-local copy of the open database for reload and reopened-tab recovery |
 | The IndexedDB font library | Imported font files and typography preferences; not household data |
 | `localStorage` keys | AI and USDA provider keys, billed to the owner; appearance and typography selections |
 | The browser session / origin | Anyone with it can act as the owner and read the keys |
@@ -88,9 +88,9 @@ user. There is no in-app password.
 **Controls:** the file is never uploaded; keys stay in `localStorage` and are
 not exported in the file; imported fonts stay in the separate IndexedDB
 `nutriplan-fonts` library and never enter the SQLite file or its backups; the
-IndexedDB working copy exists only for reload recovery and is removed by
-**Close** or clearing site data; the UI is explicit about what leaves the
-device.
+IndexedDB working copy exists only for reload and reopened-tab recovery and is
+removed by **Close** or clearing site data; the UI is explicit about what
+leaves the device.
 **Residual:** disk encryption and a trusted browser profile are the real
 controls. See `RESIDUAL-RISKS.md` R1, R4 and R10.
 

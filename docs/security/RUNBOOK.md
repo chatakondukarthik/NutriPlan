@@ -18,9 +18,9 @@ npm run preview        # serve out/ with production headers on :4176
 ```
 
 There is no server process to stop and no writable data volume. Closing the tab
-discards the in-memory database. Unsaved changes are restored from the browser
-working copy on reload; an explicit **Close** discards them and removes that
-copy.
+discards the in-memory database; the next load continues from the browser
+working copy, including unsaved changes. An explicit **Close** discards them
+and removes that copy.
 
 ## 2. Where the data lives
 
@@ -28,13 +28,13 @@ copy.
 |---|---|---|
 | User-chosen `.sqlite` file | foods, recipes, plans, diary, people, settings | **yes — this is the backup** |
 | Browser `localStorage` | `np_person`, `np_autoresume`, AI keys, USDA key, USDA receipt tokens | no |
-| Browser IndexedDB | File System Access handle and reload-recovery working copy | no |
+| Browser IndexedDB | File System Access handle and reload/reopened-tab working copy | no |
 | Service worker cache | app shell and hashed assets | no |
 | `data/nutriplan.sqlite` in this repo | old Node development database, gitignored | not used by the static app |
 
 The file is opened into memory. The app keeps a browser working copy in
-IndexedDB for reload recovery only; it is not a backup and does not replace the
-file. Saves compare the on-disk SHA-256 with the hash read at open. A conflict
+IndexedDB for reload and reopened-tab recovery only; it is not a backup and
+does not replace the file. Saves compare the on-disk SHA-256 with the hash read at open. A conflict
 is refused rather than overwritten.
 
 Check a file without opening it in the app:
@@ -56,9 +56,10 @@ understands is refused by design.
 | Firefox | file picker | download a copy, replace manually |
 | Android Chromium | file picker | download a copy, replace manually |
 
-A hard navigation or reload discards the in-memory database. On Chromium
-desktop a remembered handle can be reconnected; elsewhere the user chooses the
-file again. That is expected.
+A hard navigation or reload discards the in-memory database. The next load
+continues from the working copy, reconnecting a remembered handle on Chromium
+desktop where available. Elsewhere saving downloads a replacement copy that the
+user replaces manually. That is expected.
 
 Two tabs coordinate through Web Locks and a BroadcastChannel: one writer, other
 tabs read-only, with an explicit take-over. Do not edit the same file in two

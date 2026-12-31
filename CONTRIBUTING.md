@@ -199,6 +199,9 @@ vulnerability reporting, Actions permissions) is in
 
 A user-visible change also bumps the version and adds a release note in the
 same PR, following [`docs/reference/RELEASES.md`](docs/reference/RELEASES.md).
+That document also defines GitHub release tags, titles, curated notes, and
+when a release is a pre-release; only the owner pushes tags and publishes
+GitHub releases.
 
 The pull-request template repeats the hygiene and verification checklist.
 

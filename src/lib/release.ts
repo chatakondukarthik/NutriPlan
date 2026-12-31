@@ -37,6 +37,22 @@ export interface ReleaseNote {
 /** Newest first. The first entry is what the release dialog shows. */
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: "0.5.1",
+    date: "2026-12-31",
+    title: "A steady file gate",
+    summary:
+      "The opening screen now always finishes checking, and a reload or reopened tab continues from your open ledger in browsers that save by downloading a copy.",
+    details: [
+      "If another NutriPlan tab held an older browser database open, or browser storage stalled, the opening screen could stay on “Looking for your last ledger…” forever. Boot checks now time out with a clear message and keep Open file and Create file available. The font library and SQLite engine use the same bounded checks, so they report a problem instead of hanging.",
+      "In browsers without direct file writing — Safari, Firefox and mobile — a reload or reopened tab now continues from the browser's working copy, including unsaved edits, just as Chromium desktop remembers the file. Close still discards the working copy and returns to the file gate; saving still downloads a replacement .sqlite file you replace yourself, and the .sqlite file remains the copy you own.",
+    ],
+    changes: [
+      "The opening screen always finishes checking when another tab blocks browser storage or a saved file does not respond.",
+      "Reloading or reopening a tab continues from the open file in download-mode browsers, including unsaved edits.",
+      "Save a copy downloads a replacement .sqlite file in download-mode browsers; Close discards the working copy and returns to the gate.",
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-12-30",
     title: "Set your own type",

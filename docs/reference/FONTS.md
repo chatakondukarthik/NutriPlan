@@ -96,7 +96,8 @@ used. The name is a preference, not a portable font file.
 ## Imported fonts
 
 Imported files live in IndexedDB database **`nutriplan-fonts`** (version 1),
-separate from the SQLite database and from the reload-recovery working copy.
+separate from the SQLite database and from the browser working copy used for
+reload and reopened-tab recovery.
 
 | Store | Key | Contents |
 |---|---|---|
@@ -125,7 +126,9 @@ rejected if `new FontFace(..., bytes).load()` fails in the browser.
 Limits: **25 MB per file** and **100 MB for the whole imported library**.
 Errors for unsupported types, spoofed bytes, broken fonts, quota exhaustion,
 blocked IndexedDB and an unavailable browser font engine are shown in the
-picker with `role="alert"`.
+picker with `role="alert"`. Opening the library is bounded too, so a blocked
+upgrade or stalled storage request reports a timeout instead of hanging the
+picker.
 
 After validation the file is saved and a `FontFace` is registered under
 `npfont-<id>` and added to `document.fonts`. The picker applies it to the role

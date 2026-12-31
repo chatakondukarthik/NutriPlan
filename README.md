@@ -37,8 +37,8 @@ On first visit the app shows a file gate. Choose **Create and download** to make
 a new `.sqlite` file, or **Open file** to read an existing one. The browser
 reads the file into memory; nothing is uploaded. That file is the entire backup.
 On later visits the browser reopens the file silently when its bytes are
-unchanged, and restores unsaved edits from its local working copy after a
-reload.
+unchanged, and continues from its local working copy after a reload or reopened
+tab, including unsaved edits.
 
 The local `data/nutriplan.sqlite` is the old Node development/test database. It
 is gitignored, is not shipped in `out/`, and the static app never reads it. A
@@ -53,8 +53,9 @@ One file, one owner:
 - The app is static HTML, CSS and JavaScript. Cloudflare (or any static host)
   only serves those files.
 - `sql.js` runs SQLite inside the browser tab. The database lives in memory
-  while the tab is open. A browser-local working copy in IndexedDB exists only
-  so a reload can restore unsaved edits; it is not a second backup.
+  while the tab is open. A browser-local working copy in IndexedDB lets a reload
+  or reopened tab continue from the open file and restore unsaved edits; it is
+  not a second backup.
 - Appearance preferences (theme, motion, typography role selections) are stored
   in `localStorage`. Font files imported in Settings → Appearance live in a
   separate IndexedDB database (`nutriplan-fonts`), survive a hard refresh, and
@@ -65,8 +66,8 @@ One file, one owner:
   the opened file in place when the browser supports the File System Access API
   (Chromium desktop).
 - Safari, Firefox, iOS and Android use the file picker plus download path. They
-  cannot replace a file directly, so a clean reload returns to the gate and you
-  choose the file again. Unsaved edits are restored from the working copy.
+  cannot replace a file directly, so saving downloads a replacement copy you
+  replace yourself. A reload or reopened tab continues from the working copy.
 - Every save compares the SHA-256 of the copy on disk with the hash read at
   open. If the file changed, the save is refused rather than overwriting it.
 - Two tabs coordinate through Web Locks and a BroadcastChannel. One tab is the
@@ -175,7 +176,7 @@ src/
   lib/
     nutrition/         pure calculation engine, no I/O
     db/                SQLite schema, migrations, repositories, sql.js adapter
-    browser-file.ts    open/save/hash/tab coordination and reload recovery
+    browser-file.ts    open/save/hash/tab coordination and working-copy recovery
     client-store.ts    change notifications and useDbData
     data/              bundled starter pack and presets
     ai/                browser-side providers, config and activity ledger

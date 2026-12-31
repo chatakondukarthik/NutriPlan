@@ -3,6 +3,7 @@ import initSqlJs, {
   type SqlJsStatic,
   type Statement as SqlJsRawStatement,
 } from "sql.js";
+import { withTimeout } from "@/lib/with-timeout";
 
 /**
  * A synchronous SQLite database with the small surface the repositories use.
@@ -133,17 +134,30 @@ export function openNodeDatabase(filePath: string): SqliteDatabase {
   };
 }
 
+const SQL_JS_LOAD_TIMEOUT_MS = 15_000;
+
 function loadSqlJs(): Promise<SqlJsStatic> {
-  sqlJsPromise ??= initSqlJs({
-    // The file is served from `public/`. Keeping the WASM out of the JS bundle
-    // means the browser can cache it independently and the initial shell stays
-    // small.
-    //
-    // The bundler resolves sql.js's `browser` export, which asks for
-    // `sql-wasm-browser.wasm`; Node's import asks for `sql-wasm.wasm`. The two
-    // files are byte-identical, so both names point at the one copy we ship.
-    locateFile: () => "/sql-wasm.wasm",
-  });
+  if (!sqlJsPromise) {
+    const attempt = withTimeout(
+      initSqlJs({
+        // The file is served from `public/`. Keeping the WASM out of the JS bundle
+        // means the browser can cache it independently and the initial shell stays
+        // small.
+        //
+        // The bundler resolves sql.js's `browser` export, which asks for
+        // `sql-wasm-browser.wasm`; Node's import asks for `sql-wasm.wasm`. The two
+        // files are byte-identical, so both names point at the one copy we ship.
+        locateFile: () => "/sql-wasm.wasm",
+      }),
+      SQL_JS_LOAD_TIMEOUT_MS,
+      "The database engine took too long to load. Reload the page and try again.",
+    ).catch((error: unknown) => {
+      // A transient fetch failure or timeout must not poison every retry.
+      sqlJsPromise = null;
+      throw error;
+    });
+    sqlJsPromise = attempt;
+  }
   return sqlJsPromise;
 }
 

@@ -149,8 +149,9 @@ safely reopen the last file, the app starts at a file gate:
 - On Chromium desktop, the File System Access API can also write in place and
   remember the handle in IndexedDB.
 - On every platform, the browser keeps a working copy of the open database in
-  IndexedDB so a reload can restore unsaved edits. It is cleared by **Close**,
-  by clearing site data, or when it can no longer be opened.
+  IndexedDB so a reload or reopened tab can continue from the open file and
+  restore unsaved edits. It is cleared by **Close**, by clearing site data, or
+  when it can no longer be opened.
 
 The SQLite file is the backup. The browser's storage, the service worker cache
 and `localStorage` are not backups:
@@ -158,12 +159,12 @@ and `localStorage` are not backups:
 - `localStorage` holds UI preferences, the active person id, the auto-resume
   flag, AI/USDA keys and USDA receipt tokens — never diary contents.
 - IndexedDB holds a File System Access handle when the browser supports it, and
-  a working copy of the open database for reload recovery. The working copy is
-  a convenience, not a backup: private browsing, quota pressure or clearing
-  site data can remove it.
-- Closing the tab discards the in-memory database. Unsaved changes are restored
-  from the working copy on the next load; **Close** discards them deliberately
-  and removes the copy.
+  a working copy of the open database for reload and reopened-tab continuation.
+  The working copy is a convenience, not a backup: private browsing, quota
+  pressure or clearing site data can remove it.
+- Closing the tab discards the in-memory database. The next load continues from
+  the working copy, including unsaved changes; **Close** discards them
+  deliberately and removes the copy.
 - A load reopens the file automatically only when its bytes still match the
   version this browser last saw. If the file changed, the gate offers the latest
   file or the unsaved working copy instead of choosing silently.
@@ -251,8 +252,9 @@ In a browser:
 4. Save a copy; the download is a real SQLite file (`PRAGMA integrity_check`)
    and the Save actions disable again.
 5. Reload with unsaved edits; the file bar shows `browser copy` and the edits
-   are still there. Reload a clean copy; an unchanged file reopens silently
-   where a handle is available, otherwise the gate appears.
+   are still there. Reload a clean copy; the file reopens silently from the
+   handle or the working copy. Close and reopen the tab; the file still
+   continues from the working copy.
 6. Reopen the saved copy; the change is there.
 7. Try a file with `schema_migrations.version = 2`; the app refuses it and the
    file is unchanged.
@@ -288,8 +290,10 @@ That is a local browser issue, not an app failure.
 |---|---|---|
 | `both async and sync fetching of the wasm failed` | `.wasm` served with the wrong MIME type or missing | serve `sql-wasm.wasm` as `application/wasm`; keep it in `out/` |
 | `Failed to execute 'compile' on 'WebAssembly'` | CSP missing `'wasm-unsafe-eval'` | apply the headers from `public/_headers` |
-| The app reloads to the file gate | the browser cannot read the remembered handle without a click, has no handle, or the disk file changed | choose the file again, or use **Recover unsaved changes** when offered; the working copy is not the file |
-| Unsaved edits reappear as `browser copy` | the tab was reloaded before saving; the working copy restored them | save or download a copy, then reconnect the file if needed |
+| The app reloads to the file gate | the disk file changed, the working copy is missing or unusable, or the app was explicitly closed | choose the file again, or use **Recover unsaved changes** when offered; the working copy is not the file |
+| Gate says to close other NutriPlan tabs or that the saved file did not respond | another tab or old window holds the IndexedDB upgrade open, or browser storage stalled | close other NutriPlan tabs and reload; the gate still offers Open file and Create file |
+| Gate keeps "Checking" forever | obsolete build before bounded boot checks | update to the current build; boot opens are now timed out and always reach the gate |
+| The file reopens as `browser copy` | the tab was reloaded or reopened and the working copy restored the file, with or without unsaved edits | continue working; Save a copy downloads a replacement, or reconnect the file on Chromium desktop |
 | Save says the file changed on disk | another tab, editor or sync client wrote it | reload/reopen the file; do not overwrite |
 | Save says read-only | another tab owns the file | take over editing or close the other tab |
 | `This database file was saved by a newer version` | the file schema is newer than this build | open it with the newer app; the file is untouched |
@@ -310,9 +314,9 @@ That is a local browser issue, not an app failure.
   only. iOS and Android always use the picker/download path.
 - **Memory-bound database.** `sql.js` holds the whole database in memory. It is
   right for a personal food diary; it is not a multi-gigabyte store.
-- **Recovery is best effort.** The browser working copy survives a reload, not
-  every crash, private session or site-data clear. Keep saving the `.sqlite`
-  file; that is the backup.
+- **Recovery is best effort.** The browser working copy survives a reload or
+  reopened tab, not every crash, private session or site-data clear. Keep
+  saving the `.sqlite` file; that is the backup.
 - **No server-side validation.** The database is the user's; a hand-edited file
   can contain anything. The app validates inputs and refuses newer schemas, but
   it cannot protect a user from editing their own file.
