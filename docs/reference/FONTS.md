@@ -96,7 +96,8 @@ used. The name is a preference, not a portable font file.
 ## Imported fonts
 
 Imported files live in IndexedDB database **`nutriplan-fonts`** (version 1),
-separate from the SQLite database and from the reload-recovery working copy.
+separate from the SQLite database and from the browser working copy used for
+reload and reopened-tab recovery.
 
 | Store | Key | Contents |
 |---|---|---|

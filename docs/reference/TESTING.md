@@ -2,7 +2,7 @@
 
 **Type:** Reference (updated with the code it describes)
 **Last verified:** 2026-12-31 — 131 files, 1,290 Vitest tests passing,
-`tsc --noEmit` clean, static export green, 34 Playwright runs (17 cases)
+`tsc --noEmit` clean, static export green, 36 Playwright runs (18 cases)
 passing in Chromium and WebKit.
 
 This is the map of how NutriPlan is tested: what runs automatically, what is
@@ -78,7 +78,7 @@ exists so Node 26 does not emit an `ExperimentalWarning` during node tests.
 | Plan | `tests/plan*.test.ts`, `tests/targets.test.ts` | Calendar, rollups, pinned versions, day/week assessment, thresholds |
 | Profile and targets | `tests/profile*.test.ts`, `tests/targets.test.ts` | Mifflin/Katch–McArdle, pace, rails, overrides, persistence |
 | Schema and migrations | `tests/schema-version.test.ts`, `tests/db-recovery.test.ts`, `tests/household-migration.test.ts` | Newer schema refused without touching the file; pre-marker and empty-marker files migrate; unknown additive tables tolerated; interrupted `entries` rebuild recovers; ambiguous roster refused; duplicate migration idempotent |
-| File lifecycle | `tests/file-boot.test.ts`, `tests/idb.test.ts`, `tests/browser-boot.test.ts`, `tests/e2e/local-first.spec.ts`, `tests/hash.test.ts` | Boot decision table; bounded IndexedDB opens (blocked, timed-out and late success); gate always stops checking after storage or remembered-handle stalls; create/open/save/reopen; disabled Save actions; dirty-reload recovery; hash comparison; download fallback; stale schema; corrupt file; stable cache keys |
+| File lifecycle | `tests/file-boot.test.ts`, `tests/idb.test.ts`, `tests/browser-boot.test.ts`, `tests/e2e/local-first.spec.ts`, `tests/hash.test.ts` | Boot decision table; clean and dirty working-copy recovery in browsers without a handle; bounded IndexedDB opens (blocked, timed-out and late success); gate always stops checking after storage or remembered-handle stalls; create/open/save/reopen; disabled Save actions; reload and reopened-tab recovery; hash comparison; download fallback; stale schema; corrupt file; stable cache keys |
 | Storage migration | `tests/person-server.test.ts`, `tests/ai-secrets.test.ts`, `tests/usda-receipt.test.ts`, `tests/components/data-sources.test.tsx` | Person and keys live in `localStorage`; stale/forged values fall back; keys bound to `provider@host`; USDA keys are saved, replaced and removed without entering the database |
 | Key setup help | `tests/components/data-sources.test.tsx`, `tests/components/ai-settings.test.tsx` | USDA demo and personal pop-ups show official links and limits; the demo action fills `DEMO_KEY`; Gemini, OpenRouter and GroqCloud steps name the exact fields, base URLs and links; dialogs close on Escape and restore focus |
 | Typography | `tests/fonts.test.ts`, `tests/appearance-boot.test.ts`, `tests/font-store.test.ts`, `tests/components/typeface-settings.test.tsx` | Four roles and selection round-trips (including borrowed bundled defaults); pre-paint CSS variables and malformed values refused; IndexedDB metadata/bytes written and deleted together; picker bundled/installed/imported flows, scan permission and manual family validation, file magic/format/size rejection, quota/blocked library errors (bounded so a blocked library reports instead of hanging), corrupt/missing fallback, delete confirmation, header "Reset typefaces" and picker "Reset to defaults" inline confirmations keep the library, "Use for all roles" enabled for every role with inline Yes/No confirmation, guide links and custom-font steps, and no SQLite/backup involvement |
@@ -102,7 +102,7 @@ the same file-input/download path Safari, Firefox and mobile use.
 |---|---|
 | Gate renders first | No DB-backed page runs before a file is open; deep links are gated; a download-mode browser shows no misleading Save button |
 | Blocked file database | An old tab holding IndexedDB version 1 blocks the upgrade; the gate explains the problem and offers Open file instead of checking forever; closing the old tab lets a reload read normally |
-| Create, navigate, reopen | A created file downloads, client navigation keeps it open, a hard link returns to the gate, and the same file reopens |
+| Create, navigate, reopen | A created file downloads, client navigation keeps it open, a hard link or reload continues from the working copy, and a closed tab reopens the same file at the same URL; explicit **Close** removes the copy and returns to the gate |
 | Download a copy | The settings copy is a real SQLite file with `integrity_check = ok` and schema 1 |
 | Browser key storage | AI and USDA keys are saved in `localStorage`, absent from the exported database bytes, and still reported as saved after reopening the file |
 | Key setup help | Settings opens USDA demo/personal help and AI provider steps with official links; the demo action fills `DEMO_KEY` in the field |

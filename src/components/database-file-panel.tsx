@@ -22,8 +22,8 @@ const MODE_LABEL = {
  * There is no archive format and no server copy to fall back on: this panel
  * is the honest answer to "where is my data?" and the only place that can
  * explain the browser-specific save behaviour. It also explains the browser
- * working copy, which exists so a reload can restore unsaved edits but is not
- * a second backup.
+ * working copy, which lets a reload or reopened tab continue from the open
+ * file but is not a second backup.
  */
 export function DatabaseFilePanel() {
   const file = useFileState();
@@ -49,7 +49,8 @@ export function DatabaseFilePanel() {
         Everything NutriPlan knows lives in one SQLite file. It is the backup: copy it to another
         disk, keep it with your other documents, and open it again on any device that runs this
         app. There is no server copy and no account to recover it from. The browser also keeps a
-        working copy so a reload can restore unsaved edits; clearing site data removes it.
+        working copy so a reload or reopened tab can continue from the open file; clearing site
+        data removes it.
       </p>
 
       <dl className="mt-4 grid gap-2 rounded-xl border border-line bg-bg p-4 text-[11px] sm:grid-cols-2">
@@ -88,8 +89,9 @@ export function DatabaseFilePanel() {
       )}
       {!file.dirty && file.restored && (
         <p className="mt-3 rounded-lg border border-line bg-bg px-3 py-2 text-[11px] leading-relaxed text-ink/55">
-          This tab is running from the browser&apos;s working copy. Reconnect the file to keep
-          saving into it.
+          {file.rememberedFile
+            ? "This tab is running from the browser's working copy. Reconnect the file to keep saving into it."
+            : "This tab is running from the browser's working copy. Saves download a replacement copy; open the file to start from disk again."}
         </p>
       )}
 
@@ -177,8 +179,9 @@ export function DatabaseFilePanel() {
 
       <p className="mt-3 text-[10px] leading-relaxed text-ink/40">
         Closing the tab is safe; the file stays where it is. The browser keeps a working copy so a
-        reload can restore unsaved edits. <strong className="font-semibold text-ink/55">Close</strong>{" "}
-        discards those edits deliberately and removes the working copy.{" "}
+        reload or reopened tab can continue from the open file and restore unsaved edits.{" "}
+        <strong className="font-semibold text-ink/55">Close</strong> discards those edits
+        deliberately and removes the working copy.{" "}
         <button
           type="button"
           onClick={() => closeOpenDatabase()}

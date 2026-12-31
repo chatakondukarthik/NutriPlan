@@ -28,8 +28,8 @@ The app is static. On first visit it shows a file gate:
 1. The user opens an existing `.sqlite` file or creates a new one.
 2. The bytes are read into the tab and loaded into `sql.js` in memory.
 3. The same synchronous repository layer queries that in-memory database.
-   A browser working copy in IndexedDB lets a reload restore unsaved edits;
-   it is not a backup.
+   A browser working copy in IndexedDB lets a reload or reopened tab continue
+   from the open file and restore unsaved edits; it is not a backup.
 4. Saving exports the bytes and writes them back:
    - Chromium desktop uses the File System Access API for in-place save and a
      remembered handle in IndexedDB.
@@ -39,8 +39,9 @@ The app is static. On first visit it shows a file gate:
 6. Web Locks and a BroadcastChannel elect one writer when two tabs open the
    same file.
 7. On load, the app reopens the file silently only when its bytes still match
-   the version last seen. A changed or unreadable file, or a dirty working copy
-   after a disk change, shows the gate with a choice.
+   the version last seen. Without a handle it continues from the working copy.
+   A changed or unreadable file, or a dirty working copy after a disk change,
+   shows the gate with a choice.
 
 The `.sqlite` file is the whole backup. Nothing is written to a server, D1, KV,
 R2, OPFS or a browser database.

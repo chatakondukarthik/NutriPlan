@@ -23,11 +23,11 @@ import { TimeoutError, withTimeout } from "@/lib/with-timeout";
  * person replaces the old file by hand.
  *
  * IndexedDB also holds a *working copy* of the open database. It is not a
- * backup and not a second home for the data: it exists so a reload can put the
- * tab back exactly where it was, including unsaved edits. The `.sqlite` file
- * remains the copy the person owns and carries. The working copy is written
- * only by the tab that is allowed to write, and is cleared on an explicit
- * Close.
+ * backup and not a second home for the data: it exists so a reload or reopened
+ * tab can put the app back where it was, including unsaved edits. The `.sqlite`
+ * file remains the copy the person owns and carries. The working copy is
+ * written only by the tab that is allowed to write, and is cleared on an
+ * explicit Close.
  *
  * The module owns a small observable state instead of putting file handles in
  * React: mutations, downloads and tab coordination all need the same state,
@@ -900,7 +900,7 @@ export async function initializeFileState(): Promise<void> {
             : "Recovered unsaved changes from this browser. Save a copy to keep them."
           : bound
             ? `Continuing from this browser's copy of ${recovery.name}. Reconnect your file to keep saving into it.`
-            : `Continuing from this browser's working copy of ${recovery.name}. Open your file to keep saving into it.`;
+            : `Continuing from this browser's working copy of ${recovery.name}. Saves download a replacement copy.`;
         await openRecovery(recovery, bound, notice);
       } else {
         emit({
@@ -1136,7 +1136,7 @@ export async function recoverBrowserCopy(): Promise<void> {
           : "Recovered unsaved changes from this browser. Save a copy to keep them."
         : bound
           ? `Continuing from this browser's copy of ${record.name}. Reconnect your file to keep saving into it.`
-          : `Continuing from this browser's working copy of ${record.name}. Open your file to keep saving into it.`,
+          : `Continuing from this browser's working copy of ${record.name}. Saves download a replacement copy.`,
     );
     if (changed) {
       emit({
