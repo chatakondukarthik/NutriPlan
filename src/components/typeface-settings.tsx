@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FontGuideDialog } from "@/components/font-guide-dialog";
 import { FontPickerDialog } from "@/components/font-picker-dialog";
+import { InlineConfirm } from "@/components/inline-confirm";
 import { useFonts } from "@/components/font-provider";
 import { ChevronRightIcon, InfoIcon } from "@/components/icons";
 import {
@@ -38,28 +39,71 @@ export function TypefaceSettings() {
   } = useFonts();
   const [pickerRole, setPickerRole] = useState<FontRole | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const resetTriggerRef = useRef<HTMLButtonElement>(null);
+  const guideTriggerRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
 
   const customised = FONT_ROLE_IDS.some(
     (role) => !isRoleDefaultSelection(role, selections[role]),
   );
 
+  // Closing the inline prompt replaces the buttons, so return focus to the
+  // reset button on cancel, or to Font guide after a confirmed reset removes
+  // the reset button because the roles are back on their defaults.
+  useEffect(() => {
+    if (!customised && confirmingReset) setConfirmingReset(false);
+  }, [customised, confirmingReset]);
+
+  useEffect(() => {
+    if (confirmingReset || !returnFocus.current) return;
+    returnFocus.current = false;
+    (customised ? resetTriggerRef.current : guideTriggerRef.current)?.focus();
+  }, [confirmingReset, customised]);
+
+  function confirmReset(): void {
+    resetFontRoles();
+    returnFocus.current = true;
+    setConfirmingReset(false);
+  }
+
+  function cancelReset(): void {
+    returnFocus.current = true;
+    setConfirmingReset(false);
+  }
+
   return (
     <div id="typefaces" className="mt-5 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={ZONE_LABEL}>Typefaces</span>
-        <div className="flex items-center gap-3 text-[11px] font-medium">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-[11px] font-medium">
           {customised && (
-            <button
-              type="button"
-              onClick={resetFontRoles}
-              className="text-muted underline underline-offset-2 transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Reset typefaces
-            </button>
+            confirmingReset ? (
+              <InlineConfirm
+                question="Are you sure? Reset all four roles to defaults."
+                confirmLabel="Yes, reset"
+                cancelLabel="No, cancel"
+                onConfirm={confirmReset}
+                onCancel={cancelReset}
+              />
+            ) : (
+              <button
+                type="button"
+                ref={resetTriggerRef}
+                onClick={() => setConfirmingReset(true)}
+                className="min-h-9 rounded-lg border border-line bg-bg px-3 py-1.5 text-[11px] font-medium text-ink transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                Reset typefaces
+              </button>
+            )
           )}
           <button
             type="button"
-            onClick={() => setGuideOpen(true)}
+            ref={guideTriggerRef}
+            onClick={() => {
+              setConfirmingReset(false);
+              setGuideOpen(true);
+            }}
             className="inline-flex items-center gap-1 text-accent underline underline-offset-2 transition hover:text-accent-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
           >
             <InfoIcon className="h-3 w-3" />
@@ -85,7 +129,10 @@ export function TypefaceSettings() {
               data-font-role={role}
               aria-haspopup="dialog"
               aria-label={`Change ${info.label} font — currently ${name} (${source})`}
-              onClick={() => setPickerRole(role)}
+              onClick={() => {
+                setConfirmingReset(false);
+                setPickerRole(role);
+              }}
               className="flex min-w-0 items-center gap-2.5 rounded-control border border-line bg-surface-2 px-2.5 py-2 text-left transition hover:border-accent/50 hover:bg-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span

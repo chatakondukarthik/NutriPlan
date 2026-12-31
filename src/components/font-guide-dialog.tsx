@@ -267,9 +267,10 @@ export function FontGuideDialog({
             Imported files are kept only in this browser’s local font library. They
             survive a hard refresh and work offline, but they are not uploaded, not in
             your SQLite database file and not synced to another browser or device.
-            “Reset typefaces” (or “Reset to defaults” in the picker) returns roles to
-            their bundled defaults and keeps your imported files; delete a font in the
-            picker to remove it, or clear this site’s data to remove all of them.
+            “Reset typefaces” (or “Reset to defaults” in the picker) asks first, then
+            returns roles to their bundled defaults and keeps your imported files; delete
+            a font in the picker to remove it, or clear this site’s data to remove all of
+            them.
           </p>
         </section>
       </ModalBody>

@@ -427,13 +427,23 @@ describe("Typefaces settings", () => {
     );
   });
 
-  it("resets selections to bundled while keeping imported files in the library", async () => {
+  it("confirms Reset typefaces inline and keeps imported files in the library", async () => {
     const meta = seedFont();
     localStorage.setItem("np_font_display", `imported:${meta.id}`);
     const { user } = renderTypefaces();
     await waitFor(() => expect(fontsMock.add).toHaveBeenCalledTimes(1));
 
     await user.click(screen.getByRole("button", { name: "Reset typefaces" }));
+    expect(
+      screen.getByText("Are you sure? Reset all four roles to defaults."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "No, cancel" }));
+    expect(localStorage.getItem("np_font_display")).toBe(`imported:${meta.id}`);
+    expect(screen.getByRole("button", { name: "Reset typefaces" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Reset typefaces" }));
+    await user.click(screen.getByRole("button", { name: "Yes, reset" }));
 
     expect(localStorage.getItem("np_font_display")).toBeNull();
     expect(document.documentElement.style.getPropertyValue("--ff-display")).toBe("");
@@ -442,6 +452,8 @@ describe("Typefaces settings", () => {
         name: /Change Headings font — currently Fraunces \(Bundled\)/,
       }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset typefaces" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Font guide" })).toHaveFocus();
     expect(fontStore.entries.has(meta.id)).toBe(true);
 
     const dialog = await openPicker(user, "Headings");
@@ -495,6 +507,7 @@ describe("Typefaces settings", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: "Reset typefaces" }));
+    await user.click(screen.getByRole("button", { name: "Yes, reset" }));
     for (const key of [
       "np_font_display",
       "np_font_body",
