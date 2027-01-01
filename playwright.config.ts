@@ -63,9 +63,12 @@ export default defineConfig({
     // moving box to settle, and four workers starve the animation frames until
     // clicks time out. Motion behaviour is covered by component tests.
     reducedMotion: "reduce",
-    trace: "retain-on-failure",
+    // Recording trace and video for every run is expensive on software-rendered
+    // Linux WebKit and stretches each click's stability check to seconds. On CI
+    // only record when a test is retried; locally keep failure recordings.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   projects,
   webServer: deployedBaseURL

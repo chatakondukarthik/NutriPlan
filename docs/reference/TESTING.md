@@ -106,9 +106,11 @@ runs in one job with 4 workers (the standard Ubuntu runner's 4 vCPUs), while
 WebKit is split across two shards with 2 workers each. Linux WebKit runs a
 browser and a web process per worker; four WebKit workers in one 4-vCPU job
 starve each other until clicks time out in Playwright's stability check.
-Separate shard jobs give each pair of WebKit workers its own runner. Locally
-Playwright uses its default of half the logical cores unless overridden with
-`--workers=N`.
+Separate shard jobs give each pair of WebKit workers its own runner. On CI
+Playwright only records trace and video on the retry, not on every passing
+run; continuous recording under software-rendered WebKit made each click's
+stability check take seconds. Locally Playwright uses its default of half the
+logical cores unless overridden with `--workers=N`.
 
 Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
 not a test backdoor: entrance animations render as plain boxes and the looping
