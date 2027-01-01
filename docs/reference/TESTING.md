@@ -105,12 +105,13 @@ own temporary SQLite directory, with no shared mutable state. On CI, Chromium
 runs in one job with 4 workers (the standard Ubuntu runner's 4 vCPUs), while
 WebKit is split across two shards with 2 workers each. Linux WebKit runs a
 browser and a web process per worker; four WebKit workers in one 4-vCPU job
-starve each other until clicks time out in Playwright's stability check.
-Separate shard jobs give each pair of WebKit workers its own runner. On CI
-Playwright only records trace and video on the retry, not on every passing
-run; continuous recording under software-rendered WebKit made each click's
-stability check take seconds. Locally Playwright uses its default of half the
-logical cores unless overridden with `--workers=N`.
+starve each other until clicks time out in Playwright's stability check. Even
+with two workers, a WebKit click's stability check on CI can take a couple of
+seconds, so the two longer typography flows call `test.slow()` rather than
+relying on the default 30s timeout. On CI Playwright records trace and video
+only when a test is retried, not for every passing run. Locally Playwright
+uses its default of half the logical cores unless overridden with
+`--workers=N`.
 
 Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
 not a test backdoor: entrance animations render as plain boxes and the looping
