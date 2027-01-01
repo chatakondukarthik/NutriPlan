@@ -21,7 +21,7 @@ const projects = [
     use: { ...devices["Desktop Safari"] },
     // Linux WebKit runs a browser and a web process per worker. Four on the
     // 4-vCPU CI runner starve each other until clicks time out in the
-    // stability check; one WebKit worker stays fast and reliable.
+    // stability check; two workers per shard stay fast and reliable.
     workers: process.env.CI ? 2 : undefined,
   },
 ];
@@ -54,7 +54,7 @@ export default defineConfig({
   // Retries still produce a trace and a "flaky" label, but they must not turn
   // a nondeterministic test into a green CI run.
   failOnFlakyTests: Boolean(process.env.CI),
-  reporter: process.env.CI ? [["github"], ["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: deployedBaseURL ?? "http://127.0.0.1:4176",
     // The app treats prefers-reduced-motion as a supported mode: entrance

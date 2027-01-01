@@ -26,13 +26,15 @@ on `:4176`, which serves the export with the Cloudflare headers and MIME types.
 GitHub Actions runs the same layers in `.github/workflows/ci.yml`: a full
 `npm audit --audit-level=high` (production and development dependencies), the
 public-tree check, typecheck (with `noUnusedLocals` and `noUnusedParameters`),
-Vitest and the static build, then Playwright on Chromium and WebKit.
-Superseded pull-request runs are cancelled, but pushes to `main` always finish.
-On pushes to `main`, a final `deploy` job triggers the Cloudflare Pages
-production deploy hook only after both `verify` and `e2e` succeed;
-pull-request runs skip it. CodeQL runs separately with `security-extended`
-queries; its analysis check is recommended as a required status check. The
-owner-only settings checklist is in
+Vitest and the static build in `verify`, alongside a Playwright matrix
+(Chromium in one job and WebKit split across two shards). A final `e2e` job
+named `Playwright (Chromium and WebKit)` aggregates the matrix results so the
+required status check keeps one name. Superseded pull-request runs are
+cancelled, but pushes to `main` always finish. On pushes to `main`, a final
+`deploy` job triggers the Cloudflare Pages production deploy hook only after
+both `verify` and `e2e` succeed; pull-request runs skip it. CodeQL runs
+separately with `security-extended` queries; its analysis check is recommended
+as a required status check. The owner-only settings checklist is in
 [`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
 
 ---
@@ -100,11 +102,13 @@ the same file-input/download path Safari, Firefox and mobile use.
 
 The suite is fully parallel: every test gets a fresh browser context and its
 own temporary SQLite directory, with no shared mutable state. On CI, Chromium
-uses 4 workers (the standard Ubuntu runner's 4 vCPUs) and WebKit is capped at
-1 worker per project. Linux WebKit runs a browser and a web process per
-worker; four WebKit workers on the 4-vCPU runner starve each other until
-clicks time out in Playwright's stability check. Locally Playwright uses its
-default of half the logical cores unless overridden with `--workers=N`.
+runs in one job with 4 workers (the standard Ubuntu runner's 4 vCPUs), while
+WebKit is split across two shards with 2 workers each. Linux WebKit runs a
+browser and a web process per worker; four WebKit workers in one 4-vCPU job
+starve each other until clicks time out in Playwright's stability check.
+Separate shard jobs give each pair of WebKit workers its own runner. Locally
+Playwright uses its default of half the logical cores unless overridden with
+`--workers=N`.
 
 Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
 not a test backdoor: entrance animations render as plain boxes and the looping

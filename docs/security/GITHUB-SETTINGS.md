@@ -150,7 +150,7 @@ If a second maintainer joins, set the required approval count to 1 and enable
 
 | Workflow | Checks |
 |---|---|
-| `.github/workflows/ci.yml` | Full dependency audit, public-tree check, typecheck, Vitest (fails on unexpected console output or process warnings), static export, Playwright on Chromium + WebKit (flaky retries fail, failure artifacts uploaded); on push to `main`, after both jobs pass, triggers the Cloudflare Pages production deploy hook |
+| `.github/workflows/ci.yml` | Full dependency audit, public-tree check, typecheck, Vitest (fails on unexpected console output or process warnings), static export, and a Playwright matrix on Chromium + WebKit (two WebKit shards; flaky retries fail, per-shard failure artifacts uploaded) aggregated into the required `Playwright (Chromium and WebKit)` check; on push to `main`, after verify and the aggregated Playwright check pass, triggers the Cloudflare Pages production deploy hook |
 | `.github/workflows/codeql.yml` | JavaScript/TypeScript static analysis, weekly and on changes; superseded pull-request runs are cancelled, main runs are not |
 | `.github/workflows/dependabot-triage.yml` | Deterministic Dependabot risk tier, base-checkout impact scan, policy comment and labels; optional owner-opt-in auto-merge arming; optional read-only OpenCode advisory |
 
