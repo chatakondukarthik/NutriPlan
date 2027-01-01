@@ -99,16 +99,18 @@ browser hides `showSaveFilePicker`/`showOpenFilePicker`, so the test exercises
 the same file-input/download path Safari, Firefox and mobile use.
 
 The suite is fully parallel: every test gets a fresh browser context and its
-own temporary SQLite directory, with no shared mutable state. CI runs 4
-workers (the standard Ubuntu runner's 4 vCPUs); locally Playwright uses its
+own temporary SQLite directory, with no shared mutable state. On CI, Chromium
+uses 4 workers (the standard Ubuntu runner's 4 vCPUs) and WebKit is capped at
+1 worker per project. Linux WebKit runs a browser and a web process per
+worker; four WebKit workers on the 4-vCPU runner starve each other until
+clicks time out in Playwright's stability check. Locally Playwright uses its
 default of half the logical cores unless overridden with `--workers=N`.
 
 Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
 not a test backdoor: entrance animations render as plain boxes and the looping
 background wash stops. Without it, Linux WebKit on CI spends seconds per click
-waiting for animated boxes to settle, and parallel workers starve animation
-frames until clicks time out. Motion preferences have component tests of their
-own, so the e2e suite focuses on the file lifecycle.
+waiting for animated boxes to settle. Motion preferences have component tests
+of their own, so the e2e suite focuses on the file lifecycle.
 
 | Case | What it proves |
 |---|---|

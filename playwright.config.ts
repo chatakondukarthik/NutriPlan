@@ -14,10 +14,15 @@ const projects = [
   {
     name: "chromium",
     use: { ...devices["Desktop Chrome"] },
+    workers: process.env.CI ? 4 : undefined,
   },
   {
     name: "webkit",
     use: { ...devices["Desktop Safari"] },
+    // Linux WebKit runs a browser and a web process per worker. Four on the
+    // 4-vCPU CI runner starve each other until clicks time out in the
+    // stability check; one WebKit worker stays fast and reliable.
+    workers: process.env.CI ? 1 : undefined,
   },
 ];
 
@@ -29,6 +34,7 @@ if (process.env.PLAYWRIGHT_FIREFOX === "1") {
   projects.push({
     name: "firefox",
     use: { ...devices["Desktop Firefox"] },
+    workers: process.env.CI ? 1 : undefined,
   });
 }
 
