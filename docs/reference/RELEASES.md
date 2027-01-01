@@ -1,7 +1,7 @@
 # Releases and versioning
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-31
+**Last verified:** 2027-01-01
 
 NutriPlan ships one public build from `main`, as a static export. The version
 answers one question for the person using the app: *is this build newer than

@@ -1,7 +1,7 @@
 # NutriPlan — Testing
 
 **Type:** Reference (updated with the code it describes)
-**Last verified:** 2026-12-31 — 131 files, 1,290 Vitest tests passing,
+**Last verified:** 2026-12-31 — 132 files, 1,291 Vitest tests passing,
 `tsc --noEmit` clean, static export green, 36 Playwright runs (18 cases)
 passing in Chromium and WebKit.
 
@@ -26,13 +26,15 @@ on `:4176`, which serves the export with the Cloudflare headers and MIME types.
 GitHub Actions runs the same layers in `.github/workflows/ci.yml`: a full
 `npm audit --audit-level=high` (production and development dependencies), the
 public-tree check, typecheck (with `noUnusedLocals` and `noUnusedParameters`),
-Vitest and the static build, then Playwright on Chromium and WebKit.
-Superseded pull-request runs are cancelled, but pushes to `main` always finish.
-On pushes to `main`, a final `deploy` job triggers the Cloudflare Pages
-production deploy hook only after both `verify` and `e2e` succeed;
-pull-request runs skip it. CodeQL runs separately with `security-extended`
-queries; its analysis check is recommended as a required status check. The
-owner-only settings checklist is in
+Vitest and the static build in `verify`, alongside a Playwright matrix
+(Chromium in one job and WebKit split across two shards). A final `e2e` job
+named `Playwright (Chromium and WebKit)` aggregates the matrix results so the
+required status check keeps one name. Superseded pull-request runs are
+cancelled, but pushes to `main` always finish. On pushes to `main`, a final
+`deploy` job triggers the Cloudflare Pages production deploy hook only after
+both `verify` and `e2e` succeed; pull-request runs skip it. CodeQL runs
+separately with `security-extended` queries; its analysis check is recommended
+as a required status check. The owner-only settings checklist is in
 [`../security/GITHUB-SETTINGS.md`](../security/GITHUB-SETTINGS.md).
 
 ---
@@ -98,6 +100,25 @@ exists so Node 26 does not emit an `ExperimentalWarning` during node tests.
 browser hides `showSaveFilePicker`/`showOpenFilePicker`, so the test exercises
 the same file-input/download path Safari, Firefox and mobile use.
 
+The suite is fully parallel: every test gets a fresh browser context and its
+own temporary SQLite directory, with no shared mutable state. On CI, Chromium
+runs in one job with 4 workers (the standard Ubuntu runner's 4 vCPUs), while
+WebKit is split across two shards with 2 workers each. Linux WebKit runs a
+browser and a web process per worker; four WebKit workers in one 4-vCPU job
+starve each other until clicks time out in Playwright's stability check. Even
+with two workers, a WebKit click's stability check on CI can take a couple of
+seconds, so the two longer typography flows call `test.slow()` rather than
+relying on the default 30s timeout. On CI Playwright records trace and video
+only when a test is retried, not for every passing run. Locally Playwright
+uses its default of half the logical cores unless overridden with
+`--workers=N`.
+
+Playwright emulates `prefers-reduced-motion: reduce`. It is a real app mode,
+not a test backdoor: entrance animations render as plain boxes and the looping
+background wash stops. Without it, Linux WebKit on CI spends seconds per click
+waiting for animated boxes to settle. Motion preferences have component tests
+of their own, so the e2e suite focuses on the file lifecycle.
+
 | Case | What it proves |
 |---|---|
 | Gate renders first | No DB-backed page runs before a file is open; deep links are gated; a download-mode browser shows no misleading Save button |
@@ -115,10 +136,6 @@ the same file-input/download path Safari, Firefox and mobile use.
 | Write, save, reopen | Adding a person marks the file unsaved; Save a copy contains the new row; reopening the copy shows it |
 | Newer schema | A schema-2 file is refused with a clear message and the gate stays usable |
 | Corrupt file | A non-SQLite file reports an error instead of opening an empty database |
-
-The two typography flows call `test.slow()`: Linux WebKit on CI spends a
-couple of seconds in each click's stability check, so their extra clicks push
-them past the default 30s test timeout without the app being stuck.
 
 The suite fails on uncaught JavaScript errors and console errors. WebKit
 reports an aborted Next.js prefetch as an “access control checks” error during

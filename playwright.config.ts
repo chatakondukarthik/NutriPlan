@@ -14,10 +14,15 @@ const projects = [
   {
     name: "chromium",
     use: { ...devices["Desktop Chrome"] },
+    workers: process.env.CI ? 4 : undefined,
   },
   {
     name: "webkit",
     use: { ...devices["Desktop Safari"] },
+    // Linux WebKit runs a browser and a web process per worker. Four on the
+    // 4-vCPU CI runner starve each other until clicks time out in the
+    // stability check; two workers per shard stay fast and reliable.
+    workers: process.env.CI ? 2 : undefined,
   },
 ];
 
@@ -29,6 +34,7 @@ if (process.env.PLAYWRIGHT_FIREFOX === "1") {
   projects.push({
     name: "firefox",
     use: { ...devices["Desktop Firefox"] },
+    workers: process.env.CI ? 1 : undefined,
   });
 }
 
@@ -38,8 +44,11 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   expect: { timeout: 8_000 },
-  fullyParallel: false,
-  workers: 1,
+  // Every test gets its own browser context and temporary SQLite files, so
+  // tests in the same file can run in parallel across workers. CI's standard
+  // Ubuntu runner has 4 vCPUs; more workers than that mostly add contention.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),
   // Retries still produce a trace and a "flaky" label, but they must not turn
@@ -48,9 +57,18 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: deployedBaseURL ?? "http://127.0.0.1:4176",
-    trace: "retain-on-failure",
+    // The app treats prefers-reduced-motion as a supported mode: entrance
+    // animations become plain boxes and the looping background wash stops.
+    // Without it, Linux WebKit on CI can spend seconds per click waiting for a
+    // moving box to settle, and four workers starve the animation frames until
+    // clicks time out. Motion behaviour is covered by component tests.
+    reducedMotion: "reduce",
+    // Recording trace and video for every passing run adds overhead on CI,
+    // especially under software-rendered WebKit. On CI only record when a test
+    // is retried; locally keep failure recordings for diagnosis.
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: process.env.CI ? "on-first-retry" : "retain-on-failure",
   },
   projects,
   webServer: deployedBaseURL

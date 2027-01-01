@@ -37,6 +37,20 @@ export interface ReleaseNote {
 /** Newest first. The first entry is what the release dialog shows. */
 export const RELEASES: readonly ReleaseNote[] = [
   {
+    version: "0.5.2",
+    date: "2027-01-01",
+    title: "A clean first paint",
+    summary:
+      "Devices set to reduce motion now start cleanly, without a first-render mismatch or hydration warning.",
+    details: [
+      "Motion's reduced-motion hook read the system setting during the first client render, while the prebuilt HTML had animation enabled. On devices set to reduce motion, React hydrated a different tree and logged a hydration mismatch. NutriPlan now hydrates from the same markup as everyone else and switches to your device's motion preference immediately afterwards, so reduced-motion visitors still get calm pages without the warning or mismatched first render.",
+      "The in-app Motion toggle and the system preference work as before, and both stay in this browser rather than in your SQLite file. No SQLite schema or file-format changes.",
+    ],
+    changes: [
+      "Devices set to reduce motion now turn animations off without a first-render mismatch or hydration warning.",
+    ],
+  },
+  {
     version: "0.5.1",
     date: "2026-12-31",
     title: "A steady file gate",

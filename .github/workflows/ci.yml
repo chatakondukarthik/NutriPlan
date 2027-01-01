@@ -37,9 +37,23 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  e2e:
-    name: Playwright (Chromium and WebKit)
-    needs: verify
+  e2e-shards:
+    name: Playwright ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Chromium
+            project: chromium
+            suffix: chromium
+          - label: WebKit 1/2
+            project: webkit
+            shard: 1/2
+            suffix: webkit-1
+          - label: WebKit 2/2
+            project: webkit
+            shard: 2/2
+            suffix: webkit-2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -54,17 +68,42 @@ jobs:
 
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps ${{ matrix.project }}
+      - name: Run Playwright
+        env:
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+        run: |
+          args=(--project="$PLAYWRIGHT_PROJECT")
+          if [ -n "$PLAYWRIGHT_SHARD" ]; then
+            args+=(--shard="$PLAYWRIGHT_SHARD")
+          fi
+          npm run test:e2e -- "${args[@]}"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-failure-${{ github.run_attempt }}
+          name: playwright-failure-${{ github.run_attempt }}-${{ matrix.suffix }}
           path: |
             test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  e2e:
+    name: Playwright (Chromium and WebKit)
+    needs: e2e-shards
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every Playwright shard to pass
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shards.result }}
+        run: |
+          if [ "$SHARD_RESULT" != "success" ]; then
+            echo "::error::Playwright shards did not all pass (result: $SHARD_RESULT)."
+            exit 1
+          fi
 
   deploy:
     name: Deploy production

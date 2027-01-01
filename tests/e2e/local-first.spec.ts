@@ -299,12 +299,12 @@ test("shows release notes once per browser and keeps the version findable", asyn
   await expect(page.getByRole("heading", { name: "Release history" })).toBeVisible();
   const history = page.locator("#release-notes");
   await expect(history.getByText("Current", { exact: true })).toBeVisible();
-  await expect(history.getByRole("button", { name: /v0\.4\.0/ })).toHaveAttribute(
+  await expect(history.getByRole("button", { name: /v0\.5\.1/ })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await expect(history.getByText("Find your keys")).toBeVisible();
-  await expect(history.getByRole("button", { name: /v0\.3\.0/ })).toHaveCount(0);
+  await expect(history.getByText("A steady file gate")).toBeVisible();
+  await expect(history.getByRole("button", { name: /v0\.4\.0/ })).toHaveCount(0);
 
   const picker = history.getByRole("group", { name: "Releases to show" });
   await expect(picker.getByRole("button", { name: "3", exact: true })).toHaveAttribute(
@@ -314,7 +314,7 @@ test("shows release notes once per browser and keeps the version findable", asyn
   await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveCount(0);
 
   await picker.getByRole("button", { name: "2", exact: true }).click();
-  await expect(history.getByRole("button", { name: /v0\.4\.0/ })).toHaveCount(0);
+  await expect(history.getByRole("button", { name: /v0\.5\.0/ })).toHaveCount(0);
 
   await picker.getByRole("button", { name: "All", exact: true }).click();
   await expect(history.getByRole("button", { name: /v0\.1\.0/ })).toHaveAttribute(

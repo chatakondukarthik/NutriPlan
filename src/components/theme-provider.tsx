@@ -7,9 +7,10 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { MotionConfig, useReducedMotion } from "motion/react";
+import { MotionConfig } from "motion/react";
 import {
   DEFAULT_THEME,
   THEME_KEY,
@@ -153,8 +154,30 @@ export function useTheme(): ThemeContextValue {
   return value;
 }
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function getReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
 export function useMotionEnabled(): boolean {
   const { settings } = useTheme();
-  const reduced = useReducedMotion();
+  // Hydration reads the server snapshot (false) so the first client render
+  // matches the static export; React then switches to the live OS preference.
+  // Motion's own useReducedMotion reads matchMedia during render, which made
+  // reduced-motion users hydrate a different tree and log a React error.
+  const reduced = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   return settings.motion && !reduced;
 }
